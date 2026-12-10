@@ -1,0 +1,43 @@
+backend:
+  name: git-gateway
+  branch: main
+
+media_folder: "images/uploads"
+public_folder: "/images/uploads"
+
+publish_mode: simple
+site_url: /
+
+collections:
+  - name: "portfolio"
+    label: "Photography Galleries"
+    files:
+      - name: "galleries"
+        label: "Gallery Photos"
+        file: "content/galleries.json"
+        format: "json"
+        fields:
+          - label: "Nature & Landscapes"
+            name: "nature"
+            widget: "list"
+            summary: "{{fields.title}}"
+            fields:
+              - {label: "Photo title", name: "title", widget: "string"}
+              - {label: "Photograph", name: "image", widget: "image"}
+              - {label: "Accessibility description", name: "alt", widget: "string", required: false}
+          - label: "Architecture & Places"
+            name: "architecture"
+            widget: "list"
+            summary: "{{fields.title}}"
+            fields:
+              - {label: "Photo title", name: "title", widget: "string"}
+              - {label: "Photograph", name: "image", widget: "image"}
+              - {label: "Accessibility description", name: "alt", widget: "string", required: false}
+          - label: "Details & Moments"
+            name: "details"
+            widget: "list"
+            summary: "{{fields.title}}"
+            fields:
+              - {label: "Photo title", name: "title", widget: "string"}
+              - {label: "Photograph", name: "image", widget: "image"}
+              - {label: "Accessibility description", name: "alt", widget: "string", required: false}
