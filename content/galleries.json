@@ -1,1 +1,73 @@
-    content/galleries.json
+  {
+  "nature": [
+    {
+      "title": "Evening light",
+      "image": "images/nature-sunset-trees.jpg",
+      "alt": "Brilliant sunset glowing through the branches of trees"
+    },
+    {
+      "title": "Afterglow",
+      "image": "images/nature-pink-sky.jpg",
+      "alt": "Silhouetted trees beneath a pink and orange evening sky"
+    },
+    {
+      "title": "Golden hour",
+      "image": "images/nature-golden-hour.jpg",
+      "alt": "Golden sunlight filtering through trees in a quiet woodland"
+    },
+    {
+      "title": "Oklahoma skies",
+      "image": "images/nature-sunset-silhouette.jpg",
+      "alt": "Orange sunset above a dark rural horizon"
+    }
+  ],
+  "architecture": [
+    {
+      "title": "Street stories",
+      "image": "images/architecture-route66.jpg",
+      "alt": "Black and white nighttime street scene with historic brick storefronts and Route 66 signage"
+    },
+    {
+      "title": "Modern lines",
+      "image": "images/architecture-glass-building.jpg",
+      "alt": "Modern glass building framed by autumn trees"
+    },
+    {
+      "title": "City movement",
+      "image": "images/architecture-train.jpg",
+      "alt": "Freight train passing through an urban streetscape"
+    },
+    {
+      "title": "Downtown reflections",
+      "image": "images/architecture-glass-tower.jpg",
+      "alt": "Tall angular glass office tower against a clear blue sky"
+    },
+    {
+      "title": "Passing through",
+      "image": "images/architecture-downtown-train.jpg",
+      "alt": "Freight train passing a downtown streetscape beneath a covered structure"
+    },
+    {
+      "title": "Autumn architecture",
+      "image": "images/architecture-hogan-building.jpg",
+      "alt": "Modern building framed by autumn trees beneath a textured cloudy sky"
+    },
+    {
+      "title": "Night glow",
+      "image": "images/architecture-seven-brew.jpg",
+      "alt": "Coffee shop illuminated by vivid purple and blue lights at night"
+    }
+  ],
+  "details": [
+    {
+      "title": "Little wonders",
+      "image": "images/details-insect.jpg",
+      "alt": "Close-up of an insect resting on a sunlit concrete surface"
+    },
+    {
+      "title": "Warmth",
+      "image": "images/details-firelight.jpg",
+      "alt": "Flames and glowing embers in a fireplace"
+    }
+  ]
+}  
