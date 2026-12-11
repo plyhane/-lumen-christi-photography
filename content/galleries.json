@@ -37,11 +37,6 @@
       "alt": "Modern glass building framed by autumn trees"
     },
     {
-      "title": "City movement",
-      "image": "images/architecture-train.jpg",
-      "alt": "Freight train passing through an urban streetscape"
-    },
-    {
       "title": "Downtown reflections",
       "image": "images/architecture-glass-tower.jpg",
       "alt": "Tall angular glass office tower against a clear blue sky"
@@ -73,6 +68,5 @@
       "image": "images/details-firelight.jpg",
       "alt": "Flames and glowing embers in a fireplace"
     }
-  ],
-    "portraits": []
+  ]
 }
