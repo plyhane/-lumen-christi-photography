@@ -1,6 +1,6 @@
 backend:
   name: github
-  repo: plyhane/lumen-christi-photography
+  repo: plyhane/-lumen-christi-photography
   branch: main
 
 media_folder: "images/uploads"
