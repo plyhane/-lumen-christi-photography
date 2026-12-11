@@ -1,4 +1,4 @@
-  {
+{
   "nature": [
     {
       "title": "Evening light",
@@ -19,6 +19,10 @@
       "title": "Oklahoma skies",
       "image": "images/nature-sunset-silhouette.jpg",
       "alt": "Orange sunset above a dark rural horizon"
+    },
+    {
+      "title": "Red Skies",
+      "image": "/images/uploads/img_4180.jpeg"
     }
   ],
   "architecture": [
@@ -70,4 +74,4 @@
       "alt": "Flames and glowing embers in a fireplace"
     }
   ]
-}  
+}
