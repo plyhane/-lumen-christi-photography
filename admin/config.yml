@@ -1,5 +1,6 @@
 backend:
-  name: git-gateway
+  name: github
+  repo: plyhane/lumen-christi-photography
   branch: main
 
 media_folder: "images/uploads"
