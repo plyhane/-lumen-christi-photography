@@ -6,11 +6,26 @@
 <meta name="theme-color" content="#f4f0e7">
 <meta name="description" content="Lumen Christi Photography — a growing photography portfolio exploring nature, architecture, and the beauty of everyday moments in and around Skiatook, Oklahoma.">
 <title>Lumen Christi Photography | Skiatook, Oklahoma</title>
-<style>
+<link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+  <style>
 :root{--cream:#f4f0e7;--paper:#fbf9f4;--sage:#a8ad91;--olive:#656d4c;--deep:#30372c;--brown:#766657;--line:#ded8ca}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--deep);font-family:Georgia,'Times New Roman',serif}a{color:inherit}.sans{font-family:Arial,Helvetica,sans-serif;letter-spacing:.12em;text-transform:uppercase}
 header{position:absolute;z-index:3;top:0;left:0;width:100%;display:flex;justify-content:space-between;align-items:center;padding:26px 6vw;color:#fff}
-.brand{display:flex;align-items:center;gap:12px;text-decoration:none}.brand-mark{width:38px;height:38px;border:1px solid currentColor;border-radius:50%;display:grid;place-items:center;font-size:21px}.brand-name{font-size:12px;line-height:1.55;letter-spacing:.17em;text-transform:uppercase}
+.brand {
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  background: #f4f0e7;
+  padding: 8px 12px;
+  border-radius: 4px;
+}
+
+.brand img {
+  display: block;
+  width: clamp(190px, 26vw, 340px);
+  height: auto;
+}
 nav{display:flex;gap:28px}nav a{font:10px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;text-decoration:none}nav a:hover{opacity:.7}
 .hero{min-height:690px;height:88vh;max-height:900px;position:relative;display:flex;align-items:flex-end;background:#34392f url('images/nature-sunset-trees.jpg') center 44%/cover no-repeat;color:white}
 .hero:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,19,14,.48),rgba(14,19,14,.06) 38%,rgba(14,19,14,.62))}
@@ -29,7 +44,9 @@ section{padding:95px 8vw}.intro{text-align:center;background:var(--cream)}.secti
 </head>
 <body>
 <header>
-<a class="brand" href="#home" aria-label="Lumen Christi Photography home"><span class="brand-mark">✳</span><span class="brand-name">Lumen Christi<br>Photography</span></a>
+<a class="brand" href="#home" aria-label="Lumen Christi Photography home">
+  <img src="images/lumen-christi-photography-logo.png" alt="Lumen Christi Photography">
+</a>
 <nav><a href="#about">About</a><a href="bookings.html">Bookings</a></nav>
 </header>
 <main>
