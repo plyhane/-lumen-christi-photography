@@ -22,8 +22,10 @@ async function call(method, key, { body, headers, query, expected = [] } = {}) {
   let res;
   try {
     res = await fetch(sign(method, key, { query, headers, expires: 60 }), { method, body, headers });
-  } catch {
-    throw new SafeError(`storage ${method} unreachable`);
+  } catch (e) {
+    const id = env('R2_ACCOUNT_ID');
+    const shape = [/^[0-9a-f]{32}$/.test(id) && 'ok32hex', id !== id.trim() && 'spaces', /:\/\//.test(id) && 'url', id.includes('r2.cloudflarestorage') && 'endpoint', `len${id.length}`].filter(Boolean).join(',');
+    throw new SafeError(`storage ${method} unreachable cause=${e.cause?.code ?? e.cause?.name ?? e.name} account=${shape} bucketOk=${env('R2_BUCKET') === 'lumen-client-galleries'}`);
   }
   if (!res.ok && res.status !== 404 && !expected.includes(res.status)) throw new SafeError(`storage ${method} failed: ${res.status}`);
   return res;
