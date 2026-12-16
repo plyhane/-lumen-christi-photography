@@ -14,7 +14,7 @@ async function galleries() {
     const { photos, zip } = contents(code, objects);
     return { gallery: code, title: meta.title, created: meta.created, closes: closesAt(meta), closed: isClosed(meta), enabled: meta.enabled, photoCount: photos.length, hasZip: !!zip };
   }));
-  return all.sort((a, b) => b.created.localeCompare(a.created));
+  return all.sort((a, b) => String(b.created ?? '').localeCompare(String(a.created ?? '')));
 }
 
 export default handle('*', async (req, context) => {

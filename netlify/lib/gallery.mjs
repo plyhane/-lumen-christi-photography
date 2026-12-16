@@ -26,10 +26,19 @@ const DAY = 86_400_000;
 export const OPEN_DAYS = 30;
 export const EXTEND_DAYS = 14;
 export const CLOSED = 'This gallery has closed. Please contact Lumen Christi Photography.';
-export const closesAt = (meta) => meta.expires ?? new Date(Date.parse(meta.created) + OPEN_DAYS * DAY).toISOString();
-export const isClosed = (meta, now = Date.now()) => !(Date.parse(closesAt(meta)) > now);
-// From the current closing date while open, from now once closed.
-export const extendedTo = (meta, now = Date.now()) => new Date(Math.max(Date.parse(closesAt(meta)), now) + EXTEND_DAYS * DAY).toISOString();
+// Closing time in milliseconds, or NaN if the stored dates are missing or broken.
+const closingTime = (meta) => (meta.expires !== undefined ? Date.parse(meta.expires) : Date.parse(meta.created) + OPEN_DAYS * DAY);
+export const closesAt = (meta) => {
+  const time = closingTime(meta);
+  return Number.isFinite(time) ? new Date(time).toISOString() : null;
+};
+// A broken date counts as closed.
+export const isClosed = (meta, now = Date.now()) => !(closingTime(meta) > now);
+// From the current closing date while open, from now once closed (or if the date is broken).
+export const extendedTo = (meta, now = Date.now()) => {
+  const time = closingTime(meta);
+  return new Date((Number.isFinite(time) ? Math.max(time, now) : now) + EXTEND_DAYS * DAY).toISOString();
+};
 
 // Returns the storage key for an upload, or null if it is not an allowed kind or size of file.
 // A thumbnail is named after its photo, with ".jpg" added.

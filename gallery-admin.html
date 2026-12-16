@@ -91,7 +91,7 @@ async function refresh(selected) {
       el('strong', g.title),
       el('div', (g.closed ? 'CLOSED, ' : '') + (g.enabled ? '' : 'PAUSED, ') + g.photoCount + ' photos' + (g.hasZip ? ' and a ZIP' : '') + ', created ' + new Date(g.created).toLocaleDateString()),
       el('div', g.closed
-        ? 'Closed on ' + new Date(g.closes).toLocaleDateString() + '. The client link no longer works. Delete it when you no longer need it, or extend it.'
+        ? (g.closes ? 'Closed on ' + new Date(g.closes).toLocaleDateString() : 'Closed') + '. The client link no longer works. Delete it when you no longer need it, or extend it.'
         : 'Closes on ' + new Date(g.closes).toLocaleDateString() + '.'),
       el('div', link(g.gallery)),
       el('button', 'Copy link', () => navigator.clipboard.writeText(link(g.gallery)).then(() => say('Link copied. Send the password separately.'))),

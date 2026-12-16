@@ -238,6 +238,10 @@ test('a gallery closes 30 days after it is made; older galleries count from thei
   assert.equal(isClosed({ created }, Date.parse(created) + 30 * DAY), true);
   assert.equal(closesAt({ created, expires: '2026-03-01T00:00:00.000Z' }), '2026-03-01T00:00:00.000Z');
   assert.equal(isClosed({ created, expires: 'not a date' }), true, 'a broken date counts as closed');
+  assert.equal(closesAt({ created, expires: 'not a date' }), null);
+  assert.equal(isClosed({}), true, 'no dates at all counts as closed');
+  assert.equal(extendedTo({ expires: 'not a date' }, Date.parse('2026-05-01T00:00:00Z')), '2026-05-15T00:00:00.000Z', 'a broken date extends from now');
+  assert.equal(extendedTo({}, Date.parse('2026-05-01T00:00:00Z')), '2026-05-15T00:00:00.000Z');
   // Extending adds 14 days to the closing date while open, and to now once closed.
   assert.equal(extendedTo({ created }, Date.parse('2026-01-20T00:00:00Z')), '2026-02-14T00:00:00.000Z');
   assert.equal(extendedTo({ created }, Date.parse('2026-02-10T00:00:00Z')), '2026-02-24T00:00:00.000Z');
@@ -287,4 +291,21 @@ test('only the owner can extend, and extending reopens a closed gallery', async 
   assert.equal(metaOf(gallery).expires, closes);
   assert.equal((await signIn(gallery, 'blue-river-42', '10.0.0.4')).status, 200, 'open again');
   assert.equal((await act('POST', 'extend', { gallery: 'nosuchgallery' }, auth)).status, 404);
+});
+
+test('broken or missing dates: the gallery stays closed and the owner can still list and extend it', async () => {
+  const auth = await owner();
+  for (const [i, change] of [{ expires: 'not a date' }, { expires: undefined, created: undefined }, { expires: undefined, created: 'garbage' }].entries()) {
+    const gallery = await makeGallery(auth, 'blue-river-42', 'a.jpg');
+    setMeta(gallery, change);
+    const ip = `10.1.0.${i}`;
+    assert.equal((await signIn(gallery, 'blue-river-42', ip)).status, 403, 'closed, not a server error');
+    const list = await act('GET', 'galleries', null, auth);
+    assert.equal(list.status, 200);
+    assert.equal((await list.json()).galleries.find((g) => g.gallery === gallery).closed, true);
+    const res = await act('POST', 'extend', { gallery }, auth);
+    assert.equal(res.status, 200);
+    assert.ok(Date.parse((await res.json()).closes) > Date.now() + 13 * DAY);
+    assert.equal((await signIn(gallery, 'blue-river-42', ip)).status, 200, 'open again');
+  }
 });
