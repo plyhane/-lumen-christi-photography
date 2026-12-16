@@ -84,7 +84,7 @@ footer{background:#252b23;color:#c9c6b9;padding:24px 7vw;display:flex;justify-co
 const $=id=>document.getElementById(id);
 $('year').textContent=new Date().getFullYear();
 const KEY='lcp-gallery', viewer=$('viewer');
-let token='', photos=[], expires=0, current=0, loading=null, lastRetry=0;
+let signedIn=false, photos=[], expires=0, current=0, loading=null, lastRetry=0;
 
 // Photo names and titles are only ever set with textContent or properties, never as HTML.
 function make(tag,props){return Object.assign(document.createElement(tag),props);}
@@ -103,7 +103,7 @@ async function call(url,options){
 }
 
 function signOut(message){
-  token='';photos=[];expires=0;sessionStorage.removeItem(KEY);
+  signedIn=false;photos=[];expires=0;sessionStorage.removeItem(KEY);
   if(viewer.open)viewer.close();
   $('grid').replaceChildren();$('zip').removeAttribute('href');$('gallery-error').textContent='';
   $('gallery').hidden=true;$('login').hidden=false;$('login-error').textContent=message||'';
@@ -115,7 +115,7 @@ function signOut(message){
 function load(){
   return loading||=(async()=>{
     try{
-      const data=await call('/api/gallery/photos',{headers:{Authorization:'Bearer '+token}});
+      const data=await call('/api/gallery/photos');
       show(data);return true;
     }catch(error){
       if(error.status===401)signOut(error.message);
@@ -155,7 +155,7 @@ function tile(photo,index){
 
 // A picture failed to load: probably an old link. Ask again, at most once a minute.
 function expired(){
-  if(!token||Date.now()-lastRetry<60000)return;
+  if(!signedIn||Date.now()-lastRetry<60000)return;
   lastRetry=Date.now();load();
 }
 
@@ -186,7 +186,10 @@ viewer.addEventListener('close',()=>{
   document.body.classList.remove('locked');$('big').removeAttribute('src');
   $('grid').children[current]?.querySelector('.open').focus();
 });
-$('signout').addEventListener('click',()=>signOut());
+$('signout').addEventListener('click',async()=>{
+  try{await call('/api/gallery/logout',{method:'POST'});signOut();}
+  catch{$('gallery-error').textContent='Sign out did not work. Please try again.';}
+});
 $('retry').addEventListener('click',load);
 
 function enter(){$('login').hidden=true;$('gallery').hidden=false;$('title').focus();}
@@ -197,7 +200,7 @@ $('form').addEventListener('submit',async e=>{
   button.disabled=true;$('login-error').textContent='';
   try{
     const data=await call('/api/gallery/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gallery:code,password:$('password').value})});
-    token=data.token;sessionStorage.setItem(KEY,JSON.stringify({token,code}));
+    signedIn=true;sessionStorage.setItem(KEY,JSON.stringify({code}));
     $('password').value='';$('title').textContent=data.title;$('count').textContent='Loading your photos…';
     enter();load();
   }catch(error){$('login-error').textContent=error.message;}
@@ -208,7 +211,7 @@ const wanted=new URLSearchParams(location.search).get('g')||'';
 let saved=null;
 try{saved=JSON.parse(sessionStorage.getItem(KEY));}catch{}
 $('code').value=wanted||saved?.code||'';
-if(saved?.token&&(!wanted||wanted===saved.code)){token=saved.token;$('count').textContent='Loading your photos…';enter();load();}
+if(saved&&(!wanted||wanted===saved.code)){signedIn=true;$('count').textContent='Loading your photos…';enter();load();}
 </script>
 </body>
 </html>

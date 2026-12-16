@@ -1,26 +1,25 @@
-import { readToken, version } from '../lib/auth.mjs';
+import { readSession, version } from '../lib/auth.mjs';
 import { contents, isCode, metaKey, prefix } from '../lib/gallery.mjs';
 import { fail, handle, json } from '../lib/http.mjs';
-import { downloadUrl, list, readJson } from '../lib/store.mjs';
+import { downloadUrl, LINK_SECONDS, list, readJson } from '../lib/store.mjs';
 
-const HOUR = 3600;
-
+// Which gallery is shown comes only from the signed-in session, never from anything the browser sends.
 export default handle('GET', async (req) => {
-  const claims = readToken(req);
-  const meta = claims && isCode(claims.sub) ? await readJson(metaKey(claims.sub)) : null;
-  if (!meta || claims.ver !== version(meta.password.hash)) return fail(401, 'Please sign in again.');
-  const { photos, zip } = contents(claims.sub, await list(prefix(claims.sub)));
+  const session = await readSession(req, 'client');
+  const meta = session && isCode(session.sub) ? await readJson(metaKey(session.sub)) : null;
+  if (!meta?.enabled || session.ver !== version(meta.password)) return fail(401, 'Please sign in again.');
+  const { photos, zip } = contents(session.sub, await list(prefix(session.sub)));
   return json({
     title: meta.title,
-    linksExpireAt: new Date(Date.now() + HOUR * 1000).toISOString(),
+    linksExpireAt: new Date(Date.now() + LINK_SECONDS * 1000).toISOString(),
     photos: photos.map((p) => ({
       name: p.name,
       size: p.size,
-      thumbUrl: downloadUrl(p.thumbKey, null, HOUR),
-      viewUrl: downloadUrl(p.key, null, HOUR),
-      downloadUrl: downloadUrl(p.key, p.name, HOUR),
+      thumbUrl: downloadUrl(p.thumbKey),
+      viewUrl: downloadUrl(p.key),
+      downloadUrl: downloadUrl(p.key, p.name),
     })),
-    zip: zip && { size: zip.size, downloadUrl: downloadUrl(zip.key, zip.name, HOUR) },
+    zip: zip && { size: zip.size, downloadUrl: downloadUrl(zip.key, zip.name) },
   });
 });
 

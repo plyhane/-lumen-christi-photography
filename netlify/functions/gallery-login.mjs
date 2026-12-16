@@ -1,21 +1,26 @@
-import { checkPassword, hashPassword, makeToken, version } from '../lib/auth.mjs';
+import { checkPassword, hashPassword, startSession, version } from '../lib/auth.mjs';
 import { isCode, metaKey } from '../lib/gallery.mjs';
 import { body, fail, handle, json } from '../lib/http.mjs';
 import { readJson } from '../lib/store.mjs';
+import { guarded } from '../lib/throttle.mjs';
 
 const WRONG = 'That gallery code or password is not right.';
 
-export default handle('POST', async (req) => {
+export default handle('POST', async (req, context) => {
   const { gallery, password } = await body(req);
   if (typeof password !== 'string' || password.length > 200) return fail(401, WRONG);
-  const code = String(gallery ?? '').trim().toLowerCase();
-  const meta = isCode(code) ? await readJson(metaKey(code)) : null;
-  if (!meta) {
-    await hashPassword(password); // same work either way, so timing does not reveal which codes exist
-    return fail(401, WRONG);
-  }
-  if (!(await checkPassword(password, meta.password))) return fail(401, WRONG);
-  return json({ token: makeToken(code, version(meta.password.hash), 12), title: meta.title });
+  const code = String(gallery ?? '').trim().toLowerCase().slice(0, 60);
+  let meta = null;
+  const result = await guarded(context, code, async () => {
+    meta = isCode(code) ? await readJson(metaKey(code)) : null;
+    if (meta?.enabled) return checkPassword(password, meta.password);
+    await hashPassword(password || '-'); // same work either way, so timing does not reveal which codes exist
+    return false;
+  });
+  if (result.response) return result.response;
+  if (!result.ok) return fail(401, WRONG);
+  const session = await startSession('client', code, version(meta.password));
+  return json({ title: meta.title }, 200, { 'set-cookie': session.cookie });
 });
 
 export const config = {

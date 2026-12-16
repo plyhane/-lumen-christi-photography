@@ -1,11 +1,12 @@
-// Run with: node --test netlify/tests/*.test.mjs
+// Run with: npm test
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { presign } from '../lib/sigv4.mjs';
-import { makeToken, readToken } from '../lib/auth.mjs';
+import { startSession, version } from '../lib/auth.mjs';
 import { newCode, isCode, safeName, uploadKey } from '../lib/gallery.mjs';
 import { parseList } from '../lib/store.mjs';
 import login from '../functions/gallery-login.mjs';
+import logout from '../functions/gallery-logout.mjs';
 import photos from '../functions/gallery-photos.mjs';
 import adminLogin from '../functions/admin-login.mjs';
 import admin from '../functions/admin.mjs';
@@ -15,28 +16,57 @@ Object.assign(process.env, {
   GALLERY_ADMIN_PASSWORD: 'admin-password-for-tests', GALLERY_SECRET: 'x'.repeat(40),
 });
 
-// A pretend R2 bucket behind fetch.
+// A pretend R2 bucket behind fetch, including "write only if unchanged".
 const bucket = new Map();
+let tag = 0;
 beforeEach(() => bucket.clear());
-globalThis.fetch = async (url, { method, body } = {}) => {
+globalThis.fetch = async (url, { method, body, headers = {} } = {}) => {
   const u = new URL(url);
   const key = decodeURIComponent(u.pathname.replace(/^\/bucket\/?/, ''));
-  if (method === 'PUT') bucket.set(key, body);
-  else if (method === 'DELETE') bucket.delete(key);
+  const found = bucket.get(key);
+  if (method === 'PUT') {
+    if (headers['if-none-match'] === '*' && found) return new Response('', { status: 412 });
+    if (headers['if-match'] && headers['if-match'] !== found?.etag) return new Response('', { status: 412 });
+    bucket.set(key, { body, etag: `"${++tag}"` });
+  } else if (method === 'DELETE') bucket.delete(key);
   else if (u.searchParams.has('list-type')) {
     const xml = [...bucket].filter(([k]) => k.startsWith(u.searchParams.get('prefix')))
-      .map(([k, v]) => `<Contents><Key>${k}</Key><Size>${v.length}</Size></Contents>`).join('');
+      .map(([k, v]) => `<Contents><Key>${k}</Key><Size>${v.body.length}</Size></Contents>`).join('');
     return new Response(`<r>${xml}</r>`);
-  } else if (!bucket.has(key)) return new Response('', { status: 404 });
-  else return new Response(bucket.get(key));
+  } else if (!found) return new Response('', { status: 404 });
+  else return new Response(found.body, { headers: { etag: found.etag } });
   return new Response('');
 };
 
-const req = (method, data, token) => new Request('https://site.test/x', {
-  method, body: data && JSON.stringify(data), headers: token ? { authorization: `Bearer ${token}` } : {},
+const SITE = 'https://site.test';
+const req = (method, data, { cookie, csrf, origin = SITE } = {}) => new Request(`${SITE}/api/x`, {
+  method,
+  body: data && JSON.stringify(data),
+  headers: { ...(method !== 'GET' && origin && { origin }), ...(cookie && { cookie }), ...(csrf && { 'x-csrf': csrf }) },
 });
-const adminToken = async () => (await (await adminLogin(req('POST', { password: 'admin-password-for-tests' }))).json()).token;
-const act = async (method, action, data, token) => admin(req(method, data, token), { params: { action } });
+const cookieOf = (res) => res.headers.get('set-cookie').split(';')[0];
+const signIn = (gallery, password, ip = '10.0.0.1') => login(req('POST', { gallery, password }), { ip });
+const see = (cookie) => photos(req('GET', null, { cookie }));
+const act = (method, action, data, auth) => admin(req(method, data, auth), { params: { action } });
+
+async function owner() {
+  const res = await adminLogin(req('POST', { password: 'admin-password-for-tests' }), { ip: '10.9.9.9' });
+  const auth = { cookie: cookieOf(res) };
+  auth.csrf = (await (await act('GET', 'galleries', null, auth)).json()).csrf;
+  return auth;
+}
+
+async function makeGallery(auth, password, photo) {
+  const { gallery } = await (await act('POST', 'galleries', { title: 'Sample Gallery', password }, auth)).json();
+  const files = [
+    { name: photo, type: 'image/jpeg', kind: 'photo', size: 4 },
+    { name: photo, type: 'image/jpeg', kind: 'thumb', size: 4 },
+    { name: 'all.zip', type: 'application/zip', kind: 'zip', size: 4 },
+  ];
+  const { uploads } = await (await act('POST', 'uploads', { gallery, files }, auth)).json();
+  for (const u of uploads) await fetch(u.url, { method: 'PUT', body: 'data' });
+  return gallery;
+}
 
 test('presigned URL matches the worked example in the AWS documentation', () => {
   const url = presign({
@@ -47,59 +77,126 @@ test('presigned URL matches the worked example in the AWS documentation', () => 
   assert.match(url, /X-Amz-Signature=aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404$/);
 });
 
-test('create, upload, sign in, list, change password, delete', async () => {
-  const token = await adminToken();
-  const { gallery } = await (await act('POST', 'galleries', { title: 'Smith Wedding', password: 'blue-river-42' }, token)).json();
-  assert.ok(isCode(gallery) && gallery.startsWith('smith-wedding-'));
-  assert.ok(![...bucket.values()].join().includes('blue-river-42'), 'password is not stored as typed');
-
-  const files = [
-    { name: 'a 1.jpg', type: 'image/jpeg', kind: 'photo' },
-    { name: 'a 1.jpg', type: 'image/jpeg', kind: 'thumb' },
-    { name: 'all.zip', type: 'application/zip', kind: 'zip' },
-  ];
-  const { uploads } = await (await act('POST', 'uploads', { gallery, files }, token)).json();
-  assert.equal(uploads.length, 3);
-  for (const u of uploads) await fetch(u.url, { method: 'PUT', body: 'data' });
-
-  assert.equal((await login(req('POST', { gallery, password: 'wrong' }))).status, 401);
-  assert.equal((await login(req('POST', { gallery: 'nobody-abc234', password: 'wrong' }))).status, 401);
-  const session = await (await login(req('POST', { gallery, password: 'blue-river-42' }))).json();
-  const view = await (await photos(req('GET', null, session.token))).json();
+test('create, upload, sign in, list: links are short, exact and read-only', async () => {
+  const auth = await owner();
+  const gallery = await makeGallery(auth, 'blue-river-42', 'a 1.jpg');
+  const res = await signIn(gallery, 'blue-river-42');
+  assert.deepEqual(await res.clone().json(), { title: 'Sample Gallery' }, 'no token in the reply');
+  assert.match(res.headers.get('set-cookie'), /^__Host-gallery=[^;]+; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=7200$/);
+  const listing = await see(cookieOf(res));
+  assert.equal(listing.headers.get('cache-control'), 'no-store');
+  const view = await listing.json();
   assert.deepEqual(view.photos.map((p) => p.name), ['a 1.jpg']);
   assert.match(view.photos[0].thumbUrl, /thumbs\/a%201\.jpg\.jpg\?/);
   assert.match(view.photos[0].downloadUrl, /response-content-disposition=attachment/);
+  assert.match(view.photos[0].downloadUrl, /X-Amz-Expires=600&/);
   assert.equal(view.zip.size, 4);
 
-  const list = await (await act('GET', 'galleries', null, token)).json();
-  assert.equal(list.galleries[0].photoCount, 1);
-
-  await act('POST', 'password', { gallery, password: 'green-hill-77' }, token);
-  assert.equal((await photos(req('GET', null, session.token))).status, 401, 'old session ends');
-
-  assert.equal((await (await act('POST', 'delete', { gallery }, token)).json()).remaining, 0);
-  assert.equal(bucket.size, 0);
+  const stored = [...bucket].map(([k, v]) => k + v.body).join();
+  assert.ok(!stored.includes('blue-river-42'), 'password is not stored as typed');
+  assert.ok(stored.includes('$argon2id$'));
+  assert.ok(!stored.includes(cookieOf(res).split('=')[1]), 'session token is not stored as is');
 });
 
-test('one client cannot use admin actions, and forged or old tokens fail', async () => {
-  const client = makeToken('smith-abc234', 'v', 1);
-  for (const [m, a] of [['GET', 'galleries'], ['POST', 'uploads'], ['POST', 'delete']]) {
-    assert.equal((await act(m, a, m === 'GET' ? null : {}, client)).status, 401);
-    assert.equal((await act(m, a, m === 'GET' ? null : {})).status, 401);
+test('one gallery can never reach another', async () => {
+  const auth = await owner();
+  const a = await makeGallery(auth, 'blue-river-42', 'mine.jpg');
+  const b = await makeGallery(auth, 'green-hill-77', 'theirs.jpg');
+  const cookie = cookieOf(await signIn(a, 'blue-river-42'));
+  // Nothing the browser sends can choose the gallery.
+  const sneaky = new Request(`${SITE}/api/gallery/photos?gallery=${b}&prefix=galleries/${b}/`, { headers: { cookie, 'x-gallery': b } });
+  const text = await (await photos(sneaky)).text();
+  assert.ok(text.includes('mine.jpg') && !text.includes('theirs.jpg') && !text.includes(b));
+  for (const bad of [`${a}/../${b}`, `..%2F${b}`, '../_private', `${b}/`]) assert.equal((await signIn(bad, 'green-hill-77', bad)).status, 401, bad);
+});
+
+test('sessions end on sign out, password change, pause, expiry and delete', async () => {
+  const auth = await owner();
+  const gallery = await makeGallery(auth, 'blue-river-42', 'a.jpg');
+  const open = async (password = 'blue-river-42') => cookieOf(await signIn(gallery, password));
+
+  const first = await open();
+  await logout(req('POST', null, { cookie: first }));
+  assert.equal((await see(first)).status, 401, 'signed out, even if the cookie was copied');
+
+  const second = await open();
+  await act('POST', 'enabled', { gallery, enabled: false }, auth);
+  assert.equal((await see(second)).status, 401, 'paused');
+  assert.equal((await signIn(gallery, 'blue-river-42')).status, 401);
+  await act('POST', 'enabled', { gallery, enabled: true }, auth);
+
+  const meta = JSON.parse(bucket.get(`galleries/${gallery}/meta.json`).body);
+  const session = async (ago) => (await startSession('client', gallery, version(meta.password), Date.now() - ago)).cookie.split(';')[0];
+  assert.equal((await see(await session(0))).status, 200);
+  assert.equal((await see(await session(3 * 3600_000))).status, 401, 'expired');
+  assert.equal((await see('__Host-gallery=made-up')).status, 401);
+
+  const third = await open();
+  await act('POST', 'password', { gallery, password: 'green-hill-77' }, auth);
+  assert.equal((await see(third)).status, 401, 'password changed');
+
+  const fourth = await open('green-hill-77');
+  assert.equal((await (await act('POST', 'delete', { gallery }, auth)).json()).remaining, 0);
+  assert.equal((await see(fourth)).status, 401);
+  assert.ok(![...bucket.keys()].some((k) => k.startsWith('galleries/')));
+});
+
+test('owner actions need the owner: not anonymous, not a client, not another site', async () => {
+  const auth = await owner();
+  const gallery = await makeGallery(auth, 'blue-river-42', 'a.jpg');
+  const client = cookieOf(await signIn(gallery, 'blue-river-42'));
+  const asOwnerCookie = client.replace('__Host-gallery', '__Host-owner');
+  for (const [method, action] of [['GET', 'galleries'], ['POST', 'galleries'], ['POST', 'uploads'], ['POST', 'password'], ['POST', 'enabled'], ['POST', 'delete']]) {
+    for (const who of [{}, { cookie: client, csrf: auth.csrf }, { cookie: asOwnerCookie, csrf: auth.csrf }]) {
+      assert.equal((await act(method, action, method === 'GET' ? null : { gallery }, who)).status, 401, `${method} ${action}`);
+    }
   }
-  const [data] = client.split('.');
-  assert.equal(readToken(req('GET', null, `${data}.forged`)), null);
-  assert.equal(readToken(req('GET', null, makeToken('a', 'v', 1, Date.now() - 7200_000))), null);
+  assert.equal((await act('POST', 'delete', { gallery }, { cookie: auth.cookie })).status, 403, 'no anti-forgery token');
+  assert.equal((await act('POST', 'delete', { gallery }, { ...auth, origin: 'https://evil.test' })).status, 403);
+  assert.equal((await act('POST', 'delete', { gallery }, { ...auth, origin: null })).status, 403);
+  assert.equal((await login(req('POST', { gallery, password: 'blue-river-42' }, { origin: 'https://evil.test' }), { ip: '1' })).status, 403);
 });
 
-test('file names and kinds are restricted', () => {
+test('uploads are one exact key, type and size, within limits', async () => {
+  const auth = await owner();
+  const gallery = await makeGallery(auth, 'blue-river-42', 'a.jpg');
+  const upload = (file) => act('POST', 'uploads', { gallery, files: [file] }, auth);
+  const { uploads: [u] } = await (await upload({ name: 'b.jpg', type: 'image/jpeg', kind: 'photo', size: 1234 })).json();
+  assert.match(u.url, new RegExp(`/bucket/galleries/${gallery}/photos/b\\.jpg\\?`));
+  assert.match(u.url, /X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost/);
+  for (const bad of [{ size: 51e6 }, { size: 0 }, { size: '9' }, {}]) {
+    assert.equal((await upload({ name: 'b.jpg', type: 'image/jpeg', kind: 'photo', ...bad })).status, 400);
+  }
+  for (let i = 0; i < 6; i++) bucket.set(`galleries/${gallery}/photos/big${i}.jpg`, { body: { length: 6e9 }, etag: '"0"' });
+  assert.equal((await upload({ name: 'c.jpg', type: 'image/jpeg', kind: 'photo', size: 5 })).status, 400, 'gallery full');
+});
+
+test('wrong guesses are blocked, even all at once, without locking others out', async () => {
+  const auth = await owner();
+  const gallery = await makeGallery(auth, 'blue-river-42', 'a.jpg');
+  const burst = await Promise.all(Array.from({ length: 12 }, () => signIn(gallery, 'guess', '6.6.6.6')));
+  assert.ok(burst.filter((r) => r.status === 401).length <= 5);
+  assert.ok(burst.some((r) => r.status === 429));
+  const blocked = await signIn(gallery, 'blue-river-42', '6.6.6.6');
+  assert.equal(blocked.status, 429, 'right password, still blocked');
+  assert.ok(Number(blocked.headers.get('retry-after')) > 0);
+  assert.equal((await signIn(gallery, 'blue-river-42', '7.7.7.7')).status, 200);
+});
+
+test('the owner sign-in is throttled too', async () => {
+  const guess = () => adminLogin(req('POST', { password: 'nope' }), { ip: '5.5.5.5' });
+  for (let i = 0; i < 5; i++) assert.equal((await guess()).status, 401);
+  assert.equal((await guess()).status, 429);
+});
+
+test('file names, kinds and codes are restricted', () => {
   assert.equal(safeName('../../meta.json'), 'meta.json');
   assert.equal(safeName('..'), '');
   assert.equal(safeName('a"b\n.jpg'), 'a_b_.jpg');
-  assert.equal(uploadKey('c', { name: 'x.html', type: 'text/html', kind: 'photo' }), null);
-  assert.equal(uploadKey('c', { name: 'x.jpg', type: 'image/jpeg', kind: '__proto__' }), null);
-  assert.ok(!isCode('../x'));
-  assert.ok(isCode(newCode('!!!')));
+  assert.equal(uploadKey('c', { name: 'x.html', type: 'text/html', kind: 'photo', size: 1 }), null);
+  assert.equal(uploadKey('c', { name: 'x.jpg', type: 'image/jpeg', kind: '__proto__', size: 1 }), null);
+  assert.ok(!isCode('../x') && !isCode('_private'));
+  assert.match(newCode(), /^[a-z2-9]{12}$/);
 });
 
 test('storage listing is read, including the next page marker', () => {

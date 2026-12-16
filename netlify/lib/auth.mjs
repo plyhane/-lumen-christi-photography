@@ -1,44 +1,65 @@
-import { createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import { promisify } from 'node:util';
-import { env } from './http.mjs';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { argon2id, argon2Verify } from 'hash-wasm';
+import { env, SafeError } from './http.mjs';
+import { readJson, remove, writeJson } from './store.mjs';
 
-const derive = promisify(scrypt);
+// Argon2id with OWASP's recommended minimum (19 MiB, 2 passes).
+const ARGON = { parallelism: 1, iterations: 2, memorySize: 19456, hashLength: 32 };
 
-export async function hashPassword(password, salt = randomBytes(16).toString('hex')) {
-  return { salt, hash: (await derive(password.normalize('NFKC'), salt, 32)).toString('hex') };
+export const hashPassword = (password, salt = randomBytes(16)) =>
+  argon2id({ ...ARGON, password: password.normalize('NFKC'), salt, outputType: 'encoded' });
+
+export const checkPassword = async (password, hash) =>
+  !!password && argon2Verify({ password: password.normalize('NFKC'), hash });
+
+export function mac(text) {
+  const secret = env('GALLERY_SECRET');
+  if (secret.length < 32) throw new SafeError('GALLERY_SECRET is too short');
+  return createHmac('sha256', secret).update(text).digest('base64url');
 }
 
 export function sameText(a, b) {
-  const [x, y] = [a, b].map((s) => createHmac('sha256', 'compare').update(String(s)).digest());
+  const [x, y] = [a, b].map((s) => createHash('sha256').update(String(s)).digest());
   return timingSafeEqual(x, y);
 }
 
-export async function checkPassword(password, stored) {
-  return sameText((await hashPassword(password, stored.salt)).hash, stored.hash);
-}
-
-function mac(text) {
-  const secret = env('GALLERY_SECRET');
-  if (secret.length < 32) throw new Error('GALLERY_SECRET is too short');
-  return createHmac('sha256', secret).update(text).digest('base64url');
+export async function checkOwnerPassword(password) {
+  const expected = env('GALLERY_ADMIN_PASSWORD');
+  if (expected.length < 16) throw new SafeError('GALLERY_ADMIN_PASSWORD must be at least 16 characters');
+  const salt = Buffer.from(mac('owner-salt'), 'base64url').subarray(0, 16);
+  return !!password && sameText(await hashPassword(password, salt), await hashPassword(expected, salt));
 }
 
 // Changing a password changes its version, which signs everyone out.
 export const version = (text) => mac('version:' + text).slice(0, 12);
+export const ownerVersion = () => version(env('GALLERY_ADMIN_PASSWORD'));
 
-export function makeToken(sub, ver, hours, now = Date.now()) {
-  const data = Buffer.from(JSON.stringify({ sub, ver, exp: now + hours * 3600_000 })).toString('base64url');
-  return `${data}.${mac(data)}`;
+// Sessions are random tokens in an HttpOnly cookie. The bucket holds only a fingerprint of each.
+export const COOKIES = { client: '__Host-gallery', owner: '__Host-owner' };
+const HOURS = { client: 2, owner: 8 };
+const sessionKey = (token) => `_private/sessions/${createHash('sha256').update(token).digest('hex')}`;
+const cookie = (kind, value, seconds) => `${COOKIES[kind]}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${seconds}`;
+
+function tokenFrom(req, kind) {
+  const found = (req.headers.get('cookie') || '').split(/;\s*/).find((c) => c.startsWith(COOKIES[kind] + '='));
+  return found?.slice(COOKIES[kind].length + 1) || null;
 }
 
-export function readToken(req, now = Date.now()) {
-  const [data, sig] = (req.headers.get('authorization') || '').replace(/^Bearer /, '').split('.');
-  if (!data || !sig || !sameText(sig, mac(data))) return null;
-  const claims = JSON.parse(Buffer.from(data, 'base64url').toString());
-  return claims.exp > now ? claims : null;
+export async function startSession(kind, sub, ver, now = Date.now()) {
+  const token = randomBytes(32).toString('base64url');
+  const csrf = randomBytes(16).toString('base64url');
+  await writeJson(sessionKey(token), { kind, sub, ver, csrf, exp: now + HOURS[kind] * 3600_000 });
+  return { csrf, cookie: cookie(kind, token, HOURS[kind] * 3600) };
 }
 
-export const isAdmin = (req) => {
-  const claims = readToken(req);
-  return claims?.sub === '#admin' && claims.ver === version(env('GALLERY_ADMIN_PASSWORD'));
-};
+export async function readSession(req, kind, now = Date.now()) {
+  const token = tokenFrom(req, kind);
+  const session = token && (await readJson(sessionKey(token)));
+  return session && session.kind === kind && session.exp > now ? session : null;
+}
+
+export async function endSession(req, kind) {
+  const token = tokenFrom(req, kind);
+  if (token) await remove(sessionKey(token));
+  return cookie(kind, '', 0);
+}

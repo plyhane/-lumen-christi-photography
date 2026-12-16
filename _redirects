@@ -1,2 +1,5 @@
-# The function code and tests are not web pages.
+# The function code, tests and library files are not web pages.
 /netlify/*  /  404!
+/node_modules/*  /  404!
+/package.json  /  404!
+/package-lock.json  /  404!

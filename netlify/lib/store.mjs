@@ -1,7 +1,8 @@
 // Everything that touches the private R2 bucket. Layout:
 //   galleries/<code>/meta.json, photos/<name>, thumbs/<name>.jpg, zip/<name>.zip
+//   _private/sessions/..., _private/throttle/...  (sign-ins and wrong-guess counters)
 import { presign } from './sigv4.mjs';
-import { env } from './http.mjs';
+import { env, SafeError } from './http.mjs';
 
 function sign(method, key, { query, headers, expires } = {}) {
   return presign({
@@ -16,15 +17,25 @@ function sign(method, key, { query, headers, expires } = {}) {
   });
 }
 
-async function call(method, key, { body, headers, query } = {}) {
-  const res = await fetch(sign(method, key, { query, headers, expires: 60 }), { method, body, headers });
-  if (!res.ok && res.status !== 404) throw new Error(`storage ${method} failed: ${res.status}`);
+// Errors never carry a signed URL, so they are safe to log.
+async function call(method, key, { body, headers, query, expected = [] } = {}) {
+  let res;
+  try {
+    res = await fetch(sign(method, key, { query, headers, expires: 60 }), { method, body, headers });
+  } catch {
+    throw new SafeError(`storage ${method} unreachable`);
+  }
+  if (!res.ok && res.status !== 404 && !expected.includes(res.status)) throw new SafeError(`storage ${method} failed: ${res.status}`);
   return res;
 }
 
-export const uploadUrl = (key, type) => sign('PUT', key, { headers: { 'content-type': type }, expires: 3600 });
+// One exact key, one method, one type and one size. R2 refuses anything else.
+export const uploadUrl = (key, type, size) =>
+  sign('PUT', key, { headers: { 'content-type': type, 'content-length': size }, expires: 900 });
 
-export const downloadUrl = (key, filename, expires = 3600) =>
+export const LINK_SECONDS = 600;
+
+export const downloadUrl = (key, filename, expires = LINK_SECONDS) =>
   sign('GET', key, {
     expires,
     query: filename ? { 'response-content-disposition': `attachment; filename="${filename}"` } : {},
@@ -37,6 +48,18 @@ export async function readJson(key) {
 
 export const writeJson = (key, value) =>
   call('PUT', key, { body: JSON.stringify(value), headers: { 'content-type': 'application/json' } });
+
+export async function readTagged(key) {
+  const res = await call('GET', key);
+  return res.status === 404 ? null : { value: await res.json(), etag: res.headers.get('etag') };
+}
+
+// Writes only if nobody else has written since we read (etag null: only if it does not exist yet).
+export async function writeIf(key, value, etag) {
+  const headers = { 'content-type': 'application/json', ...(etag ? { 'if-match': etag } : { 'if-none-match': '*' }) };
+  const res = await call('PUT', key, { body: JSON.stringify(value), headers, expected: [409, 412, 429] });
+  return res.ok;
+}
 
 export const remove = (key) => call('DELETE', key);
 
@@ -59,7 +82,7 @@ export async function list(prefix) {
   do {
     const query = { 'list-type': '2', prefix, ...(token && { 'continuation-token': token }) };
     const res = await call('GET', '', { query });
-    if (res.status === 404) throw new Error('storage bucket not found');
+    if (res.status === 404) throw new SafeError('storage bucket not found');
     const page = parseList(await res.text());
     all.push(...page.items);
     token = page.next;

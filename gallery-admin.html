@@ -54,14 +54,14 @@ ul{list-style:none;padding:0}li{padding:12px 16px;margin-bottom:10px;overflow-wr
 <script>
 const $ = (id) => document.getElementById(id);
 const say = (text) => { $('message').textContent = text; };
-let token = sessionStorage.getItem('galleryAdmin');
+let csrf = null; // the sign-in itself is an HttpOnly cookie
 let busy = false;
 window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
 
 async function api(method, path, data) {
   const res = await fetch('/api/admin/' + path, {
     method,
-    headers: { ...(token && { authorization: 'Bearer ' + token }), ...(data && { 'content-type': 'application/json' }) },
+    headers: { ...(csrf && { 'x-csrf': csrf }), ...(data && { 'content-type': 'application/json' }) },
     body: data && JSON.stringify(data),
   });
   const out = await res.json().catch(() => ({}));
@@ -69,7 +69,7 @@ async function api(method, path, data) {
   if (!res.ok) throw new Error(out.error || (res.status === 429 ? 'Too many tries. Wait a minute.' : 'Something went wrong.'));
   return out;
 }
-function signOut() { token = null; sessionStorage.removeItem('galleryAdmin'); $('app').hidden = true; $('signin').hidden = false; }
+function signOut() { csrf = null; $('app').hidden = true; $('signin').hidden = false; }
 
 const link = (code) => location.origin + '/galleries.html?g=' + code;
 function el(tag, text, onClick) {
@@ -80,7 +80,8 @@ function el(tag, text, onClick) {
 }
 
 async function refresh(selected) {
-  const { galleries } = await api('GET', 'galleries');
+  const { galleries, csrf: fresh } = await api('GET', 'galleries');
+  csrf = fresh;
   $('signin').hidden = true; $('app').hidden = false;
   $('gallery').replaceChildren(...galleries.map((g) => new Option(g.title + ' (' + g.gallery + ')', g.gallery)));
   if (selected) $('gallery').value = selected;
@@ -88,7 +89,7 @@ async function refresh(selected) {
     const item = el('li', '');
     item.append(
       el('strong', g.title),
-      el('div', g.photoCount + ' photos' + (g.hasZip ? ' and a ZIP' : '') + ', created ' + new Date(g.created).toLocaleDateString()),
+      el('div', (g.enabled ? '' : 'PAUSED, ') + g.photoCount + ' photos' + (g.hasZip ? ' and a ZIP' : '') + ', created ' + new Date(g.created).toLocaleDateString()),
       el('div', link(g.gallery)),
       el('button', 'Copy link', () => navigator.clipboard.writeText(link(g.gallery)).then(() => say('Link copied. Send the password separately.'))),
       el('button', 'New password', () => run(async () => {
@@ -96,6 +97,11 @@ async function refresh(selected) {
         if (!password) return;
         await api('POST', 'password', { gallery: g.gallery, password });
         say('Password changed.');
+      })),
+      el('button', g.enabled ? 'Pause' : 'Resume', () => run(async () => {
+        await api('POST', 'enabled', { gallery: g.gallery, enabled: !g.enabled });
+        await refresh(g.gallery);
+        say(g.enabled ? 'Paused. The client cannot open it.' : 'Open again.');
       })),
       el('button', 'Delete', () => run(async () => {
         if (!window.confirm('Delete "' + g.title + '" and all its photos? This cannot be undone.')) return;
@@ -127,20 +133,19 @@ async function thumbnail(file) {
 async function send(gallery, name, kind, type, data) {
   for (let attempt = 1; ; attempt++) {
     try {
-      const { uploads: [upload] } = await api('POST', 'uploads', { gallery, files: [{ name, kind, type }] });
+      const { uploads: [upload] } = await api('POST', 'uploads', { gallery, files: [{ name, kind, type, size: data.size }] });
       const res = await fetch(upload.url, { method: 'PUT', headers: upload.headers, body: data });
       if (!res.ok) throw new Error('upload failed');
       return;
     } catch (e) {
-      if (attempt === 3 || !token) throw e;
+      if (attempt === 3 || !csrf) throw e;
       await new Promise((r) => setTimeout(r, 2000 * attempt));
     }
   }
 }
 
 $('signin').addEventListener('submit', (e) => { e.preventDefault(); run(async () => {
-  token = (await api('POST', 'login', { password: $('admin').value })).token;
-  sessionStorage.setItem('galleryAdmin', token);
+  await api('POST', 'login', { password: $('admin').value });
   $('admin').value = ''; say('');
   await refresh();
 }); });
@@ -185,8 +190,8 @@ $('upload').addEventListener('submit', (e) => { e.preventDefault(); run(async ()
   say('Upload finished.');
 }); });
 
-$('signout').addEventListener('click', signOut);
-if (token) run(refresh);
+$('signout').addEventListener('click', () => run(async () => { await api('POST', 'logout'); signOut(); }));
+refresh().catch(() => {}); // already signed in from earlier? show the list
 </script>
 </body>
 </html>

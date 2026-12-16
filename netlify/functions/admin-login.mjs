@@ -1,12 +1,15 @@
-import { makeToken, sameText, version } from '../lib/auth.mjs';
-import { body, env, fail, handle, json } from '../lib/http.mjs';
+import { checkOwnerPassword, ownerVersion, startSession } from '../lib/auth.mjs';
+import { body, fail, handle, json } from '../lib/http.mjs';
+import { guarded } from '../lib/throttle.mjs';
 
-export default handle('POST', async (req) => {
+export default handle('POST', async (req, context) => {
   const { password } = await body(req);
-  const expected = env('GALLERY_ADMIN_PASSWORD');
-  if (expected.length < 16) throw new Error('GALLERY_ADMIN_PASSWORD must be at least 16 characters');
-  if (typeof password !== 'string' || !sameText(password, expected)) return fail(401, 'That password is not right.');
-  return json({ token: makeToken('#admin', version(expected), 8) });
+  const result = await guarded(context, '#owner', () =>
+    checkOwnerPassword(typeof password === 'string' && password.length <= 200 ? password : ''));
+  if (result.response) return result.response;
+  if (!result.ok) return fail(401, 'That password is not right.');
+  const session = await startSession('owner', '#owner', ownerVersion());
+  return json({ ok: true }, 200, { 'set-cookie': session.cookie });
 });
 
 export const config = {

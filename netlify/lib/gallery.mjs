@@ -5,12 +5,8 @@ export const isCode = (code) => typeof code === 'string' && code.length <= 60 &&
 export const prefix = (code) => `galleries/${code}/`;
 export const metaKey = (code) => `${prefix(code)}meta.json`;
 
-// "Smith Wedding" -> "smith-wedding-k3f9qz". The random end stops people guessing codes.
-export function newCode(title) {
-  const base = title.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
-  const end = Array.from({ length: 6 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[randomInt(31)]).join('');
-  return `${base || 'gallery'}-${end}`;
-}
+// Random, so it says nothing about the client and cannot be guessed.
+export const newCode = () => Array.from({ length: 12 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[randomInt(31)]).join('');
 
 export function safeName(name) {
   const clean = String(name).normalize('NFKC').split(/[\\/]/).pop().replace(/[^\p{L}\p{N} ._()-]/gu, '_').trim().replace(/^\.+/, '');
@@ -20,12 +16,18 @@ export function safeName(name) {
 const TYPES = { photo: /^image\/(jpeg|png|webp)$/, thumb: /^image\/jpeg$/, zip: /^application\/zip$/ };
 const FOLDERS = { photo: 'photos', thumb: 'thumbs', zip: 'zip' };
 
-// Returns the storage key for an upload, or null if it is not an allowed kind of file.
+export const MAX_BYTES = { photo: 50e6, thumb: 2e6, zip: 4.9e9 };
+export const MAX_GALLERY_BYTES = 30e9;
+export const MAX_GALLERY_FILES = 4000;
+export const MAX_GALLERIES = 500;
+
+// Returns the storage key for an upload, or null if it is not an allowed kind or size of file.
 // A thumbnail is named after its photo, with ".jpg" added.
-export function uploadKey(code, { name, type, kind }) {
+export function uploadKey(code, { name, type, kind, size }) {
   const file = safeName(name ?? '');
   if (!file || !Object.hasOwn(TYPES, kind) || !TYPES[kind].test(type)) return null;
   if (kind === 'zip' && !/\.zip$/i.test(file)) return null;
+  if (!Number.isInteger(size) || size < 1 || size > MAX_BYTES[kind]) return null;
   return `${prefix(code)}${FOLDERS[kind]}/${file}${kind === 'thumb' ? '.jpg' : ''}`;
 }
 

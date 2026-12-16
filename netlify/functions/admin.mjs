@@ -1,5 +1,5 @@
-import { hashPassword, isAdmin } from '../lib/auth.mjs';
-import { contents, isCode, metaKey, newCode, prefix, uploadKey } from '../lib/gallery.mjs';
+import { endSession, hashPassword, ownerVersion, readSession, sameText } from '../lib/auth.mjs';
+import { contents, isCode, MAX_GALLERIES, MAX_GALLERY_BYTES, MAX_GALLERY_FILES, metaKey, newCode, prefix, uploadKey } from '../lib/gallery.mjs';
 import { body, fail, handle, json } from '../lib/http.mjs';
 import { list, readJson, remove, uploadUrl, writeJson } from '../lib/store.mjs';
 
@@ -12,23 +12,28 @@ async function galleries() {
   const all = await Promise.all(codes.map(async (code) => {
     const meta = await readJson(metaKey(code));
     const { photos, zip } = contents(code, objects);
-    return { gallery: code, title: meta.title, created: meta.created, photoCount: photos.length, hasZip: !!zip };
+    return { gallery: code, title: meta.title, created: meta.created, enabled: meta.enabled, photoCount: photos.length, hasZip: !!zip };
   }));
   return all.sort((a, b) => b.created.localeCompare(a.created));
 }
 
 export default handle('*', async (req, context) => {
-  if (!isAdmin(req)) return fail(401, 'Please sign in again.');
+  const session = await readSession(req, 'owner');
+  if (session?.ver !== ownerVersion()) return fail(401, 'Please sign in again.');
   const route = `${req.method} ${context.params.action}`;
-  if (route === 'GET galleries') return json({ galleries: await galleries() });
+  if (route === 'GET galleries') return json({ galleries: await galleries(), csrf: session.csrf });
+  // Every change needs the token that only our own upload page can read.
+  if (!sameText(req.headers.get('x-csrf') ?? '', session.csrf)) return fail(403, 'Please reload the page and try again.');
+  if (route === 'POST logout') return json({ ok: true }, 200, { 'set-cookie': await endSession(req, 'owner') });
 
   const data = await body(req);
   if (route === 'POST galleries') {
     const title = String(data.title ?? '').trim().slice(0, 80);
     if (!title) return fail(400, 'Please type a client name.');
     if (!goodPassword(data.password)) return fail(400, PASSWORD_RULE);
-    const code = newCode(title);
-    await writeJson(metaKey(code), { title, created: new Date().toISOString(), password: await hashPassword(data.password) });
+    if ((await galleries()).length >= MAX_GALLERIES) return fail(400, 'Too many galleries. Delete an old one first.');
+    const code = newCode();
+    await writeJson(metaKey(code), { title, created: new Date().toISOString(), enabled: true, password: await hashPassword(data.password) });
     return json({ gallery: code });
   }
 
@@ -39,21 +44,36 @@ export default handle('*', async (req, context) => {
   if (route === 'POST uploads') {
     const files = Array.isArray(data.files) ? data.files.slice(0, 50) : [];
     const uploads = files.map((f) => ({ file: f, key: uploadKey(code, f ?? {}) }));
-    if (!uploads.length || uploads.some((u) => !u.key)) return fail(400, 'Only JPEG, PNG or WebP photos and one .zip file can be uploaded.');
+    if (!uploads.length || uploads.some((u) => !u.key)) return fail(400, 'Only JPEG, PNG or WebP photos (up to 50 MB each) and a .zip (up to 4.9 GB) can be uploaded.');
+    const stored = new Map((await list(prefix(code))).map((o) => [o.key, o.size]));
+    for (const u of uploads) {
+      // A new ZIP replaces the old one, so the old one does not count.
+      if (u.file.kind === 'zip') for (const key of stored.keys()) if (key.startsWith(`${prefix(code)}zip/`)) stored.delete(key);
+      stored.set(u.key, u.file.size);
+    }
+    if (stored.size > MAX_GALLERY_FILES || [...stored.values()].reduce((a, b) => a + b, 0) > MAX_GALLERY_BYTES) {
+      return fail(400, 'This gallery is full (30 GB or about 2,000 photos).');
+    }
     // A new ZIP replaces the old one.
     const zips = uploads.filter((u) => u.file.kind === 'zip');
     if (zips.length) {
       const old = await list(`${prefix(code)}zip/`);
       await Promise.all(old.filter((o) => o.key !== zips[0].key).map((o) => remove(o.key)));
     }
-    return json({ uploads: uploads.map((u) => ({ url: uploadUrl(u.key, u.file.type), headers: { 'content-type': u.file.type } })) });
+    return json({ uploads: uploads.map((u) => ({ url: uploadUrl(u.key, u.file.type, u.file.size), headers: { 'content-type': u.file.type } })) });
   }
   if (route === 'POST password') {
     if (!goodPassword(data.password)) return fail(400, PASSWORD_RULE);
     await writeJson(metaKey(code), { ...meta, password: await hashPassword(data.password) });
     return json({ ok: true });
   }
+  if (route === 'POST enabled') {
+    await writeJson(metaKey(code), { ...meta, enabled: data.enabled === true });
+    return json({ ok: true });
+  }
   if (route === 'POST delete') {
+    // Close the gallery first, so nobody gets new links while it is being removed.
+    if (meta.enabled) await writeJson(metaKey(code), { ...meta, enabled: false });
     // A batch at a time, to stay inside the function time limit. meta.json goes last.
     const keys = (await list(prefix(code))).map((o) => o.key).filter((k) => k !== metaKey(code));
     await Promise.all(keys.slice(0, 40).map(remove));
@@ -63,4 +83,4 @@ export default handle('*', async (req, context) => {
   return fail(404, 'Not found.');
 });
 
-export const config = { path: '/api/admin/:action(galleries|uploads|password|delete)' };
+export const config = { path: '/api/admin/:action(galleries|uploads|password|enabled|delete|logout)' };

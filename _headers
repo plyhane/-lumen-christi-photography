@@ -1,3 +1,11 @@
 # Photos: cache for a day, then refresh in the background.
 /images/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+# Client gallery pages: never framed, and never tell other sites where a visitor came from.
+/galleries*
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+/gallery-admin*
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
