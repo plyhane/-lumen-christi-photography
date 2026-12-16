@@ -53,7 +53,7 @@ section{padding:95px 8vw}.intro{text-align:center;background:var(--cream)}.secti
 @media(max-width:430px){nav{gap:9px}nav a{letter-spacing:.08em}header{padding:16px 4vw}.brand img{width:150px}.grid{gap:8px}.tile img{min-height:155px}.details-grid{grid-template-columns:1fr}.details-grid .tile img{height:260px}}
 .skip{position:absolute;left:8px;top:-60px;z-index:20;background:#fff;color:var(--deep);padding:10px 14px;font:14px Arial,sans-serif}.skip:focus{top:8px}.tile:focus-visible{outline:3px solid var(--olive);outline-offset:2px}body.locked{overflow:hidden}
 /* Discourage casual saving of photos (no dragging, no press-and-hold menu). */
-.tile,.lightbox img,.hero,.about-art{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.tile img,.lightbox img{-webkit-user-drag:none}
+.tile,.lightbox img,.about-art{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.tile img,.lightbox img{-webkit-user-drag:none}
 </style>
 </head>
 <body>
@@ -135,7 +135,8 @@ loadGalleries();
 for(const type of ['contextmenu','dragstart']){
   document.addEventListener(type,e=>{
     const el=e.target.nodeType===1?e.target:e.target.parentElement;
-    if(el?.closest('.tile,.lightbox img,.hero,.about-art') && !el.closest('a'))e.preventDefault();
+    // The hero photo is a background behind text, so block only on the bare photo, not the words.
+    if(el?.matches('.hero') || el?.closest('.tile,.lightbox img,.about-art'))e.preventDefault();
   });
 }
 function closeBox(){if(!box.classList.contains('open'))return;box.classList.remove('open');document.body.classList.remove('locked');opener?.focus();preview.onerror=null;preview.removeAttribute('src')}
