@@ -1,1 +1,1 @@
-[{"AllowedOrigins":["https://lumenchristiphotography.netlify.app","https://deploy-preview-6--lumenchristiphotography.netlify.app"],"AllowedMethods":["PUT"],"AllowedHeaders":["content-type"]}]
+[{"AllowedOrigins":["https://lumenchristiphotography.netlify.app"],"AllowedMethods":["PUT"],"AllowedHeaders":["content-type"]}]

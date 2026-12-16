@@ -1,5 +1,5 @@
 import { checkPassword, hashPassword, startSession, version } from '../lib/auth.mjs';
-import { isCode, metaKey } from '../lib/gallery.mjs';
+import { CLOSED, isClosed, isCode, metaKey } from '../lib/gallery.mjs';
 import { body, fail, handle, json } from '../lib/http.mjs';
 import { readJson } from '../lib/store.mjs';
 import { guarded } from '../lib/throttle.mjs';
@@ -19,6 +19,8 @@ export default handle('POST', async (req, context) => {
   });
   if (result.response) return result.response;
   if (!result.ok) return fail(401, WRONG);
+  // Only someone with the right password learns that the gallery has closed.
+  if (isClosed(meta)) return fail(403, CLOSED);
   const session = await startSession('client', code, version(meta.password));
   return json({ title: meta.title }, 200, { 'set-cookie': session.cookie });
 });

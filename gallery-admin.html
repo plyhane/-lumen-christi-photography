@@ -89,7 +89,10 @@ async function refresh(selected) {
     const item = el('li', '');
     item.append(
       el('strong', g.title),
-      el('div', (g.enabled ? '' : 'PAUSED, ') + g.photoCount + ' photos' + (g.hasZip ? ' and a ZIP' : '') + ', created ' + new Date(g.created).toLocaleDateString()),
+      el('div', (g.closed ? 'CLOSED, ' : '') + (g.enabled ? '' : 'PAUSED, ') + g.photoCount + ' photos' + (g.hasZip ? ' and a ZIP' : '') + ', created ' + new Date(g.created).toLocaleDateString()),
+      el('div', g.closed
+        ? (g.closes ? 'Closed on ' + new Date(g.closes).toLocaleDateString() : 'Closed') + '. The client link no longer works. Delete it when you no longer need it, or extend it.'
+        : 'Closes on ' + new Date(g.closes).toLocaleDateString() + '.'),
       el('div', link(g.gallery)),
       el('button', 'Copy link', () => navigator.clipboard.writeText(link(g.gallery)).then(() => say('Link copied. Send the password separately.'))),
       el('button', 'New password', () => run(async () => {
@@ -97,6 +100,11 @@ async function refresh(selected) {
         if (!password) return;
         await api('POST', 'password', { gallery: g.gallery, password });
         say('Password changed.');
+      })),
+      el('button', 'Extend 14 days', () => run(async () => {
+        const { closes } = await api('POST', 'extend', { gallery: g.gallery });
+        await refresh(g.gallery);
+        say((g.enabled ? 'Open until ' : 'Now closes on ') + new Date(closes).toLocaleDateString() + (g.enabled ? '.' : '. It is still paused: press Resume to let the client in.'));
       })),
       el('button', g.enabled ? 'Pause' : 'Resume', () => run(async () => {
         await api('POST', 'enabled', { gallery: g.gallery, enabled: !g.enabled });
