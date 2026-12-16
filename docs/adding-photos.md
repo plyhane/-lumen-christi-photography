@@ -1,32 +1,39 @@
-# Adding photos
+# Adding photos to your website
 
-You need a GitHub account with write access to the website's repository.
+## Words used here
 
-## Before you upload
+- **GitHub:** the website that stores your site's files. You need a free account there.
+- **Repository:** the folder on GitHub that holds your site.
+- **Photo manager:** the page on your site where you add and edit photos.
+- **Publish:** the button that puts your change on the public website.
 
-- Export the photo as a JPEG, about **2000 pixels on the long side**. The photo manager does not shrink photos, so a camera or phone original makes the site slow.
-- Use a simple file name, such as `red-skies.jpg`.
+## Before you start
+
+- You need a GitHub account that has been given permission to change your site's repository.
+- Save your photo as a JPEG, about **2000 pixels on its longest side**. A full-size camera photo is slow to upload.
+- Give the file a simple name, such as `red-skies.jpg`.
 
 ## Add a photo
 
-1. Go to https://lumenchristiphotography.netlify.app/admin/ and sign in with GitHub.
-2. Open **Photography Galleries**, then **Gallery Photos**.
-3. Find the gallery: Nature & Landscapes, Architecture & Places, Details & Moments, or Portraits.
-4. Add a new entry to that list.
-5. Fill in:
-   - **Photo title**: the name shown with the photo.
-   - **Photograph**: choose the file and upload it.
-   - **Accessibility description**: one sentence saying what is in the picture, for visitors who cannot see it. Please always fill this in.
-6. Click **Publish**.
+1. Go to https://lumenchristiphotography.netlify.app/admin/
+2. Sign in with GitHub.
+3. Click **Photography Galleries**, then **Gallery Photos**.
+4. Find the gallery you want: Nature & Landscapes, Architecture & Places, Details & Moments, or Portraits.
+5. Add a new entry to that gallery's list.
+6. Fill in the three boxes:
+   - **Photo title:** the name shown with the photo.
+   - **Photograph:** choose your file and upload it.
+   - **Accessibility description:** one sentence saying what is in the picture. It is read aloud to visitors who cannot see it.
+7. Click **Publish**.
 
-**Publish puts the change on the live site.** There is no preview or draft. Wait a few minutes, then reload the site and check.
+**Publish changes your public website straight away.** There is no draft or preview. Wait a few minutes, then reload your site to check.
 
-## Change, reorder or remove
+## Change, move or remove a photo
 
-Open the same list. Edit an entry, drag it to a new place, or delete it, then click **Publish**. Removing an entry takes the photo out of the gallery but may leave the file in `images/uploads/`.
+Open the same list. Edit an entry, drag it to a new place, or delete it. Then click **Publish**.
 
 ## If something goes wrong
 
-- **Cannot sign in:** check that your GitHub account has write access to the repository.
-- **The photo does not appear:** wait a few minutes and reload. If it is still missing, check that Netlify's latest deploy succeeded.
-- **Published a mistake:** fix or delete the entry and publish again.
+- **You cannot sign in:** your GitHub account may not have permission yet. Ask the person who set up the site.
+- **The photo does not show:** wait a few minutes and reload the page.
+- **You published a mistake:** fix or delete the entry, then click **Publish** again.
