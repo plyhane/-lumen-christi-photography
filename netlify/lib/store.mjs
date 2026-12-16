@@ -4,10 +4,17 @@
 import { presign } from './sigv4.mjs';
 import { env, SafeError } from './http.mjs';
 
+// Checked before use: anything else pasted here (a token, say) must never end up in a web address.
+function accountId() {
+  const id = env('R2_ACCOUNT_ID').trim();
+  if (/^[0-9a-f]{32}$/.test(id)) return id;
+  throw new SafeError(`R2_ACCOUNT_ID is not a 32 character account ID tokenlike=${/^cf[a-z]*_/i.test(id)}`);
+}
+
 function sign(method, key, { query, headers, expires } = {}) {
   return presign({
     method,
-    host: `${env('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com`,
+    host: `${accountId()}.r2.cloudflarestorage.com`,
     path: `/${env('R2_BUCKET')}${key ? '/' + key : ''}`,
     query,
     headers,
@@ -19,13 +26,12 @@ function sign(method, key, { query, headers, expires } = {}) {
 
 // Errors never carry a signed URL, so they are safe to log.
 async function call(method, key, { body, headers, query, expected = [] } = {}) {
+  const url = sign(method, key, { query, headers, expires: 60 });
   let res;
   try {
-    res = await fetch(sign(method, key, { query, headers, expires: 60 }), { method, body, headers });
-  } catch (e) {
-    const id = env('R2_ACCOUNT_ID');
-    const shape = [/^[0-9a-f]{32}$/.test(id) && 'ok32hex', id !== id.trim() && 'spaces', /:\/\//.test(id) && 'url', id.includes('r2.cloudflarestorage') && 'endpoint', `len${id.length}`].filter(Boolean).join(',');
-    throw new SafeError(`storage ${method} unreachable cause=${e.cause?.code ?? e.cause?.name ?? e.name} account=${shape} bucketOk=${env('R2_BUCKET') === 'lumen-client-galleries'}`);
+    res = await fetch(url, { method, body, headers });
+  } catch {
+    throw new SafeError(`storage ${method} unreachable`);
   }
   if (!res.ok && res.status !== 404 && !expected.includes(res.status)) throw new SafeError(`storage ${method} failed: ${res.status}`);
   return res;

@@ -12,7 +12,7 @@ import adminLogin from '../functions/admin-login.mjs';
 import admin from '../functions/admin.mjs';
 
 Object.assign(process.env, {
-  R2_ACCOUNT_ID: 'acct', R2_BUCKET: 'bucket', R2_ACCESS_KEY_ID: 'id', R2_SECRET_ACCESS_KEY: 'key',
+  R2_ACCOUNT_ID: '0123456789abcdef0123456789abcdef', R2_BUCKET: 'bucket', R2_ACCESS_KEY_ID: 'id', R2_SECRET_ACCESS_KEY: 'key',
   GALLERY_ADMIN_PASSWORD: 'admin-password-for-tests', GALLERY_SECRET: 'x'.repeat(40),
 });
 
@@ -202,4 +202,17 @@ test('file names, kinds and codes are restricted', () => {
 test('storage listing is read, including the next page marker', () => {
   const r = parseList('<r><Contents><Key>a&amp;b</Key><Size>3</Size></Contents><NextContinuationToken>t=</NextContinuationToken></r>');
   assert.deepEqual(r, { items: [{ key: 'a&b', size: 3 }], next: 't=' });
+});
+
+test('a wrong account ID is refused before any request is made', async () => {
+  const good = process.env.R2_ACCOUNT_ID;
+  process.env.R2_ACCOUNT_ID = 'cfat_pasted_the_wrong_thing';
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = () => assert.fail('no request should be made');
+  try {
+    assert.equal((await signIn('abcdefghjkmn', 'x')).status, 500);
+  } finally {
+    globalThis.fetch = realFetch;
+    process.env.R2_ACCOUNT_ID = good;
+  }
 });
