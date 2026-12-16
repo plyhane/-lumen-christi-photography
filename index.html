@@ -45,7 +45,7 @@ section{padding:95px 8vw}.intro{text-align:center;background:var(--cream)}.secti
 <body>
 <header>
 <a class="brand" href="#home" aria-label="Lumen Christi Photography home">
-  <img src="images/lumen-christi-photography-logo.png" alt="Lumen Christi Photography">
+  <img src="images/lumen-christi-photography-logo.webp" alt="Lumen Christi Photography">
 </a>
 <nav><a href="#about">About</a><a href="bookings.html">Bookings</a></nav>
 </header>
@@ -91,6 +91,10 @@ section{padding:95px 8vw}.intro{text-align:center;background:var(--cream)}.secti
 document.getElementById('year').textContent=new Date().getFullYear();
 const box=document.getElementById('lightbox'), preview=box.querySelector('img');
 function escapeHtml(value){return String(value ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
+// Netlify Image CDN resizes on the fly, so large uploads from /admin/ stay quick.
+function sized(path,width){return '/.netlify/images?url='+encodeURIComponent('/'+String(path).replace(/^\//,''))+'&w='+width;}
+// Anywhere without the CDN (a local copy), fall back to the file itself.
+function fallBack(img){img.onerror=()=>{img.onerror=null;img.src=img.dataset.original;};}
 async function loadGalleries(){
   try{
     const response=await fetch('/content/galleries.json',{cache:'no-store'});
@@ -99,17 +103,18 @@ async function loadGalleries(){
     document.querySelectorAll('[data-gallery]').forEach(container=>{
       const items=galleries[container.dataset.gallery] || [];
       container.closest('section').hidden=!items.length;
-      container.innerHTML=items.map(item=>`<button class="tile" data-full="${escapeHtml(item.image)}" aria-label="View ${escapeHtml(item.title)}"><img loading="lazy" src="${escapeHtml(item.image)}" alt="${escapeHtml(item.alt || item.title)}"><span>${escapeHtml(item.title)}</span></button>`).join('');
+      container.innerHTML=items.map(item=>`<button class="tile" data-full="${escapeHtml(item.image)}" aria-label="View ${escapeHtml(item.title)}"><img loading="lazy" src="${escapeHtml(sized(item.image,800))}" data-original="${escapeHtml(item.image)}" alt="${escapeHtml(item.alt || item.title)}"><span>${escapeHtml(item.title)}</span></button>`).join('');
+      container.querySelectorAll('img').forEach(fallBack);
     });
   }catch(error){console.error('Unable to load portfolio galleries:',error);}
 }
 document.addEventListener('click',e=>{
   const tile=e.target.closest('.tile');
   if(!tile || !tile.dataset.full) return;
-  preview.src=tile.dataset.full;preview.alt=tile.querySelector('img')?.alt || '';box.classList.add('open');
+  preview.dataset.original=tile.dataset.full;fallBack(preview);preview.src=sized(tile.dataset.full,2000);preview.alt=tile.querySelector('img')?.alt || '';box.classList.add('open');
 });
 loadGalleries();
-function closeBox(){box.classList.remove('open');preview.src=''}
+function closeBox(){box.classList.remove('open');preview.onerror=null;preview.removeAttribute('src')}
 box.querySelector('.close').addEventListener('click',closeBox);
 box.addEventListener('click',e=>{if(e.target===box)closeBox()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeBox()});
