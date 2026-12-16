@@ -52,6 +52,8 @@ section{padding:95px 8vw}.intro{text-align:center;background:var(--cream)}.secti
 @media(max-width:760px){header{padding:20px 5vw}.brand img{width:165px}nav{gap:13px}nav a{font-size:12px}.hero{min-height:620px;height:82vh}.hero-copy{padding:0 7vw 75px}section{padding:70px 7vw}.grid{grid-template-columns:1fr 1fr}.tile{min-height:180px}.tile img{min-height:190px}.about{grid-template-columns:1fr}.about-art{min-height:300px;order:2}.section-heading{display:block}.section-heading p{margin-top:8px}.footer{flex-direction:column}}
 @media(max-width:430px){nav{gap:9px}nav a{letter-spacing:.08em}header{padding:16px 4vw}.brand img{width:150px}.grid{gap:8px}.tile img{min-height:155px}.details-grid{grid-template-columns:1fr}.details-grid .tile img{height:260px}}
 .skip{position:absolute;left:8px;top:-60px;z-index:20;background:#fff;color:var(--deep);padding:10px 14px;font:14px Arial,sans-serif}.skip:focus{top:8px}.tile:focus-visible{outline:3px solid var(--olive);outline-offset:2px}body.locked{overflow:hidden}
+/* Discourage casual saving of photos (no dragging, no press-and-hold menu). */
+.tile,.lightbox img,.hero,.about-art{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.tile img,.lightbox img{-webkit-user-drag:none}
 </style>
 </head>
 <body>
@@ -99,7 +101,7 @@ section{padding:95px 8vw}.intro{text-align:center;background:var(--cream)}.secti
 <section class="connect" id="instagram"><div class="section-kicker">Follow along</div><h2>More moments on Instagram.</h2><p>Follow the ongoing collection and see new photographs as they are shared.</p><a class="button" href="https://www.instagram.com/lumenchristiphotography/" target="_blank" rel="noopener">Visit @lumenchristiphotography</a></section>
 </main>
 <footer class="footer"><span>© <span id="year"></span> Lumen Christi Photography</span><span>Skiatook, Oklahoma · Finding beauty in the light around us</span><a href="/admin/" style="color:inherit;text-decoration:none">Portfolio manager</a></footer>
-<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Photograph preview"><button class="close" aria-label="Close image preview">&times;</button><img src="" alt=""></div>
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Photograph preview"><button class="close" aria-label="Close image preview">&times;</button><img src="" alt="" draggable="false"></div>
 <script>
 document.getElementById('year').textContent=new Date().getFullYear();
 const box=document.getElementById('lightbox'), preview=box.querySelector('img'), closeButton=box.querySelector('.close');
@@ -117,7 +119,7 @@ async function loadGalleries(){
     document.querySelectorAll('[data-gallery]').forEach(container=>{
       const items=galleries[container.dataset.gallery] || [];
       container.closest('section').hidden=!items.length;
-      container.innerHTML=items.map(item=>`<button class="tile" data-full="${escapeHtml(item.image)}" aria-label="View ${escapeHtml(item.title)}"><img loading="lazy" src="${escapeHtml(sized(item.image,800))}" data-original="${escapeHtml(item.image)}" alt="${escapeHtml(item.alt || item.title)}"><span>${escapeHtml(item.title)}</span></button>`).join('');
+      container.innerHTML=items.map(item=>`<button class="tile" data-full="${escapeHtml(item.image)}" aria-label="View ${escapeHtml(item.title)}"><img draggable="false" loading="lazy" src="${escapeHtml(sized(item.image,800))}" data-original="${escapeHtml(item.image)}" alt="${escapeHtml(item.alt || item.title)}"><span>${escapeHtml(item.title)}</span></button>`).join('');
       container.querySelectorAll('img').forEach(fallBack);
     });
   }catch(error){console.error('Unable to load portfolio galleries:',error);}
@@ -129,6 +131,13 @@ document.addEventListener('click',e=>{
   opener=tile;document.body.classList.add('locked');closeButton.focus();
 });
 loadGalleries();
+// Block the right-click menu and drag-and-drop on photos only. This deters casual saving; it cannot stop copying.
+for(const type of ['contextmenu','dragstart']){
+  document.addEventListener(type,e=>{
+    const el=e.target.nodeType===1?e.target:e.target.parentElement;
+    if(el?.closest('.tile,.lightbox img,.hero,.about-art') && !el.closest('a'))e.preventDefault();
+  });
+}
 function closeBox(){if(!box.classList.contains('open'))return;box.classList.remove('open');document.body.classList.remove('locked');opener?.focus();preview.onerror=null;preview.removeAttribute('src')}
 box.querySelector('.close').addEventListener('click',closeBox);
 box.addEventListener('click',e=>{if(e.target===box)closeBox()});
