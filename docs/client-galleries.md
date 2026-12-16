@@ -18,6 +18,12 @@ The photos are stored in Cloudflare R2 (a private online folder), not in this we
 Press "Copy link" and send the link to your client. Send the password in a separate message.
 Clients can also use "Client Galleries" in the site menu and type the gallery code (the end of the link) and password.
 
+## When a gallery closes
+A gallery closes by itself 30 days after you make it. Your upload page shows "Closes on <date>".
+After that, the client link stops working and the client sees "This gallery has closed". The photos stay in storage.
+Press "Extend 14 days" to keep it open longer, or to open a closed gallery again.
+Closed galleries are marked CLOSED on your upload page. Delete them when you no longer need them, to keep storage cheap.
+
 ## Change a password, pause or remove a gallery
 "New password" signs out anyone using the old one.
 "Pause" closes a gallery without removing it; "Resume" opens it again.

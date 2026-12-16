@@ -1,5 +1,5 @@
 import { endSession, hashPassword, ownerVersion, readSession, sameText } from '../lib/auth.mjs';
-import { contents, isCode, MAX_GALLERIES, MAX_GALLERY_BYTES, MAX_GALLERY_FILES, metaKey, newCode, prefix, uploadKey } from '../lib/gallery.mjs';
+import { closesAt, contents, extendedTo, isClosed, isCode, MAX_GALLERIES, MAX_GALLERY_BYTES, MAX_GALLERY_FILES, metaKey, newCode, prefix, uploadKey } from '../lib/gallery.mjs';
 import { body, fail, handle, json } from '../lib/http.mjs';
 import { list, readJson, remove, uploadUrl, writeJson } from '../lib/store.mjs';
 
@@ -12,7 +12,7 @@ async function galleries() {
   const all = await Promise.all(codes.map(async (code) => {
     const meta = await readJson(metaKey(code));
     const { photos, zip } = contents(code, objects);
-    return { gallery: code, title: meta.title, created: meta.created, enabled: meta.enabled, photoCount: photos.length, hasZip: !!zip };
+    return { gallery: code, title: meta.title, created: meta.created, closes: closesAt(meta), closed: isClosed(meta), enabled: meta.enabled, photoCount: photos.length, hasZip: !!zip };
   }));
   return all.sort((a, b) => b.created.localeCompare(a.created));
 }
@@ -33,7 +33,8 @@ export default handle('*', async (req, context) => {
     if (!goodPassword(data.password)) return fail(400, PASSWORD_RULE);
     if ((await galleries()).length >= MAX_GALLERIES) return fail(400, 'Too many galleries. Delete an old one first.');
     const code = newCode();
-    await writeJson(metaKey(code), { title, created: new Date().toISOString(), enabled: true, password: await hashPassword(data.password) });
+    const created = new Date().toISOString();
+    await writeJson(metaKey(code), { title, created, expires: closesAt({ created }), enabled: true, password: await hashPassword(data.password) });
     return json({ gallery: code });
   }
 
@@ -67,6 +68,11 @@ export default handle('*', async (req, context) => {
     await writeJson(metaKey(code), { ...meta, password: await hashPassword(data.password) });
     return json({ ok: true });
   }
+  if (route === 'POST extend') {
+    const expires = extendedTo(meta);
+    await writeJson(metaKey(code), { ...meta, expires });
+    return json({ closes: expires });
+  }
   if (route === 'POST enabled') {
     await writeJson(metaKey(code), { ...meta, enabled: data.enabled === true });
     return json({ ok: true });
@@ -83,4 +89,4 @@ export default handle('*', async (req, context) => {
   return fail(404, 'Not found.');
 });
 
-export const config = { path: '/api/admin/:action(galleries|uploads|password|enabled|delete|logout)' };
+export const config = { path: '/api/admin/:action(galleries|uploads|password|enabled|extend|delete|logout)' };

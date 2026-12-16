@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { presign } from '../lib/sigv4.mjs';
 import { startSession, version } from '../lib/auth.mjs';
-import { newCode, isCode, safeName, uploadKey } from '../lib/gallery.mjs';
+import { closesAt, extendedTo, isClosed, newCode, isCode, safeName, uploadKey } from '../lib/gallery.mjs';
 import { attachment, parseList } from '../lib/store.mjs';
 import login from '../functions/gallery-login.mjs';
 import logout from '../functions/gallery-logout.mjs';
@@ -225,4 +225,66 @@ test('download names keep accents for browsers that understand them, and stay sa
   assert.equal(attachment('café.jpg'), `attachment; filename="cafe.jpg"; filename*=UTF-8''caf%C3%A9.jpg`);
   assert.equal(attachment("Smith's (1).jpg"), `attachment; filename="Smith's (1).jpg"; filename*=UTF-8''Smith%27s%20%281%29.jpg`);
   assert.equal(attachment('写真.jpg'), `attachment; filename="__.jpg"; filename*=UTF-8''%E5%86%99%E7%9C%9F.jpg`);
+});
+
+const DAY = 86_400_000;
+const metaOf = (gallery) => JSON.parse(bucket.get(`galleries/${gallery}/meta.json`).body);
+const setMeta = (gallery, change) => bucket.set(`galleries/${gallery}/meta.json`, { body: JSON.stringify({ ...metaOf(gallery), ...change }), etag: '"t"' });
+
+test('a gallery closes 30 days after it is made; older galleries count from their creation date', () => {
+  const created = '2026-01-01T00:00:00.000Z';
+  assert.equal(closesAt({ created }), '2026-01-31T00:00:00.000Z');
+  assert.equal(isClosed({ created }, Date.parse(created) + 29 * DAY), false);
+  assert.equal(isClosed({ created }, Date.parse(created) + 30 * DAY), true);
+  assert.equal(closesAt({ created, expires: '2026-03-01T00:00:00.000Z' }), '2026-03-01T00:00:00.000Z');
+  assert.equal(isClosed({ created, expires: 'not a date' }), true, 'a broken date counts as closed');
+  // Extending adds 14 days to the closing date while open, and to now once closed.
+  assert.equal(extendedTo({ created }, Date.parse('2026-01-20T00:00:00Z')), '2026-02-14T00:00:00.000Z');
+  assert.equal(extendedTo({ created }, Date.parse('2026-02-10T00:00:00Z')), '2026-02-24T00:00:00.000Z');
+});
+
+test('a closed gallery: the right password gets the closed message, anything else the usual one', async () => {
+  const auth = await owner();
+  const gallery = await makeGallery(auth, 'blue-river-42', 'a.jpg');
+  const meta = metaOf(gallery);
+  assert.equal(Date.parse(meta.expires) - Date.parse(meta.created), 30 * DAY, 'new galleries store their closing date');
+  const cookie = cookieOf(await signIn(gallery, 'blue-river-42'));
+  assert.equal((await see(cookie)).status, 200);
+
+  setMeta(gallery, { expires: new Date(Date.now() - 1000).toISOString() });
+  const listing = await see(cookie);
+  assert.equal(listing.status, 401, 'a signed-in client loses access at the closing time');
+  assert.match((await listing.json()).error, /has closed/);
+  const right = await signIn(gallery, 'blue-river-42', '10.0.0.2');
+  assert.equal(right.status, 403);
+  assert.match((await right.json()).error, /has closed/);
+  assert.equal(right.headers.get('set-cookie'), null, 'no session for a closed gallery');
+  for (const [code, password] of [[gallery, 'wrong-password-1'], ['nosuchgallery', 'blue-river-42']]) {
+    const res = await signIn(code, password, '10.0.0.3');
+    assert.equal(res.status, 401);
+    assert.doesNotMatch((await res.json()).error, /closed/, 'nobody without the password learns it is closed');
+  }
+
+  const listed = (await (await act('GET', 'galleries', null, auth)).json()).galleries[0];
+  assert.equal(listed.closed, true);
+  assert.equal(listed.closes, metaOf(gallery).expires);
+});
+
+test('only the owner can extend, and extending reopens a closed gallery', async () => {
+  const auth = await owner();
+  const gallery = await makeGallery(auth, 'blue-river-42', 'a.jpg');
+  setMeta(gallery, { expires: new Date(Date.now() - DAY).toISOString() });
+
+  const client = (await startSession('client', gallery, version(metaOf(gallery).password))).cookie.split(';')[0];
+  for (const who of [{}, { cookie: client }, { cookie: auth.cookie }, { cookie: auth.cookie, csrf: auth.csrf, origin: 'https://evil.test' }]) {
+    assert.notEqual((await act('POST', 'extend', { gallery }, who)).status, 200);
+  }
+  assert.equal(isClosed(metaOf(gallery)), true, 'refused requests changed nothing');
+
+  const before = Date.now();
+  const { closes } = await (await act('POST', 'extend', { gallery }, auth)).json();
+  assert.ok(Date.parse(closes) >= before + 14 * DAY && Date.parse(closes) <= Date.now() + 14 * DAY);
+  assert.equal(metaOf(gallery).expires, closes);
+  assert.equal((await signIn(gallery, 'blue-river-42', '10.0.0.4')).status, 200, 'open again');
+  assert.equal((await act('POST', 'extend', { gallery: 'nosuchgallery' }, auth)).status, 404);
 });

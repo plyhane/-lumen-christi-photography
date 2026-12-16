@@ -21,6 +21,16 @@ export const MAX_GALLERY_BYTES = 30e9;
 export const MAX_GALLERY_FILES = 4000;
 export const MAX_GALLERIES = 500;
 
+// A gallery closes by itself after 30 days; the owner can add 14 days at a time. Nothing is deleted.
+const DAY = 86_400_000;
+export const OPEN_DAYS = 30;
+export const EXTEND_DAYS = 14;
+export const CLOSED = 'This gallery has closed. Please contact Lumen Christi Photography.';
+export const closesAt = (meta) => meta.expires ?? new Date(Date.parse(meta.created) + OPEN_DAYS * DAY).toISOString();
+export const isClosed = (meta, now = Date.now()) => !(Date.parse(closesAt(meta)) > now);
+// From the current closing date while open, from now once closed.
+export const extendedTo = (meta, now = Date.now()) => new Date(Math.max(Date.parse(closesAt(meta)), now) + EXTEND_DAYS * DAY).toISOString();
+
 // Returns the storage key for an upload, or null if it is not an allowed kind or size of file.
 // A thumbnail is named after its photo, with ".jpg" added.
 export function uploadKey(code, { name, type, kind, size }) {
