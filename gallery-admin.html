@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Upload client galleries | Lumen Christi Photography</title>
+<link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
+<style>
+:root{--cream:#f4f0e7;--paper:#fbf9f4;--olive:#656d4c;--deep:#30372c;--line:#ded8ca}
+*{box-sizing:border-box}body{margin:0 auto;max-width:720px;padding:32px 20px 80px;background:var(--paper);color:var(--deep);font:16px/1.6 Arial,Helvetica,sans-serif}
+h1,h2{font-family:Georgia,serif;font-weight:normal}a{color:var(--olive)}
+fieldset,li{border:1px solid var(--line);border-radius:6px;background:var(--cream)}fieldset{margin:0 0 24px;padding:16px}legend{font:22px Georgia,serif}
+label{display:block;margin:10px 0 4px}input[type=text],input[type=password],select{width:100%;padding:10px;font:inherit;border:1px solid var(--line);border-radius:4px;background:#fff}
+button{margin:12px 8px 0 0;padding:10px 18px;font:inherit;border:1px solid var(--deep);border-radius:4px;background:var(--deep);color:#fff;cursor:pointer}
+button.plain{background:transparent;color:var(--deep)}button:disabled{opacity:.5;cursor:default}
+ul{list-style:none;padding:0}li{padding:12px 16px;margin-bottom:10px;overflow-wrap:anywhere}
+#message{position:sticky;bottom:0;padding:12px;background:#fff;border:1px solid var(--olive);border-radius:6px}#message:empty{display:none}
+</style>
+</head>
+<body>
+<p><a href="/">Back to the website</a></p>
+<h1>Upload client galleries</h1>
+
+<form id="signin">
+  <fieldset><legend>Sign in</legend>
+    <label for="admin">Your upload password</label><input type="password" id="admin" required autocomplete="current-password">
+    <button>Sign in</button>
+  </fieldset>
+</form>
+
+<main id="app" hidden>
+  <form id="create">
+    <fieldset><legend>1. New client gallery</legend>
+      <label for="title">Client name</label><input type="text" id="title" required maxlength="80">
+      <label for="password">Password for this client (at least 10 characters)</label><input type="text" id="password" required minlength="10" autocomplete="off">
+      <button type="button" class="plain" id="suggest">Suggest a password</button><button>Create gallery</button>
+    </fieldset>
+  </form>
+  <form id="upload">
+    <fieldset><legend>2. Add photos</legend>
+      <label for="gallery">Gallery</label><select id="gallery" required></select>
+      <label for="photos">Photos (JPEG, PNG or WebP)</label><input type="file" id="photos" multiple accept="image/jpeg,image/png,image/webp">
+      <label for="zip">One ZIP of the same photos, for "download all" (optional)</label><input type="file" id="zip" accept=".zip">
+      <button>Upload</button><p>Keep this page open until it says the upload is finished.</p>
+    </fieldset>
+  </form>
+  <h2>Your galleries</h2>
+  <ul id="list"></ul>
+  <button class="plain" id="signout">Sign out</button>
+</main>
+<p id="message" role="status" aria-live="polite"></p>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const say = (text) => { $('message').textContent = text; };
+let token = sessionStorage.getItem('galleryAdmin');
+let busy = false;
+window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
+
+async function api(method, path, data) {
+  const res = await fetch('/api/admin/' + path, {
+    method,
+    headers: { ...(token && { authorization: 'Bearer ' + token }), ...(data && { 'content-type': 'application/json' }) },
+    body: data && JSON.stringify(data),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== 'login') signOut();
+  if (!res.ok) throw new Error(out.error || (res.status === 429 ? 'Too many tries. Wait a minute.' : 'Something went wrong.'));
+  return out;
+}
+function signOut() { token = null; sessionStorage.removeItem('galleryAdmin'); $('app').hidden = true; $('signin').hidden = false; }
+
+const link = (code) => location.origin + '/galleries.html?g=' + code;
+function el(tag, text, onClick) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (onClick) { node.type = 'button'; node.className = 'plain'; node.addEventListener('click', onClick); }
+  return node;
+}
+
+async function refresh(selected) {
+  const { galleries } = await api('GET', 'galleries');
+  $('signin').hidden = true; $('app').hidden = false;
+  $('gallery').replaceChildren(...galleries.map((g) => new Option(g.title + ' (' + g.gallery + ')', g.gallery)));
+  if (selected) $('gallery').value = selected;
+  $('list').replaceChildren(...galleries.map((g) => {
+    const item = el('li', '');
+    item.append(
+      el('strong', g.title),
+      el('div', g.photoCount + ' photos' + (g.hasZip ? ' and a ZIP' : '') + ', created ' + new Date(g.created).toLocaleDateString()),
+      el('div', link(g.gallery)),
+      el('button', 'Copy link', () => navigator.clipboard.writeText(link(g.gallery)).then(() => say('Link copied. Send the password separately.'))),
+      el('button', 'New password', () => run(async () => {
+        const password = window.prompt('New password for ' + g.title + ' (at least 10 characters)');
+        if (!password) return;
+        await api('POST', 'password', { gallery: g.gallery, password });
+        say('Password changed.');
+      })),
+      el('button', 'Delete', () => run(async () => {
+        if (!window.confirm('Delete "' + g.title + '" and all its photos? This cannot be undone.')) return;
+        let left;
+        do { left = (await api('POST', 'delete', { gallery: g.gallery })).remaining; say('Deleting, ' + left + ' files left.'); } while (left);
+        await refresh();
+        say('Gallery deleted.');
+      })),
+    );
+    return item;
+  }));
+}
+
+async function run(job) {
+  if (busy) return say('Please wait for the upload to finish.');
+  try { await job(); } catch (e) { say(e.message); }
+}
+
+// A small copy of each photo so the gallery page loads quickly.
+async function thumbnail(file) {
+  const image = await createImageBitmap(file);
+  const scale = Math.min(1, 600 / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.width * scale); canvas.height = Math.round(image.height * scale);
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  return new Promise((done, failed) => canvas.toBlob((blob) => blob ? done(blob) : failed(new Error('thumbnail')), 'image/jpeg', 0.8));
+}
+
+async function send(gallery, name, kind, type, data) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const { uploads: [upload] } = await api('POST', 'uploads', { gallery, files: [{ name, kind, type }] });
+      const res = await fetch(upload.url, { method: 'PUT', headers: upload.headers, body: data });
+      if (!res.ok) throw new Error('upload failed');
+      return;
+    } catch (e) {
+      if (attempt === 3 || !token) throw e;
+      await new Promise((r) => setTimeout(r, 2000 * attempt));
+    }
+  }
+}
+
+$('signin').addEventListener('submit', (e) => { e.preventDefault(); run(async () => {
+  token = (await api('POST', 'login', { password: $('admin').value })).token;
+  sessionStorage.setItem('galleryAdmin', token);
+  $('admin').value = ''; say('');
+  await refresh();
+}); });
+
+$('suggest').addEventListener('click', () => {
+  const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
+  $('password').value = Array.from(crypto.getRandomValues(new Uint32Array(14)), (n) => letters[n % letters.length]).join('');
+});
+
+$('create').addEventListener('submit', (e) => { e.preventDefault(); run(async () => {
+  const password = $('password').value;
+  const { gallery } = await api('POST', 'galleries', { title: $('title').value, password });
+  await refresh(gallery);
+  say('Gallery created. Note the password now, it cannot be shown again: ' + password);
+  $('create').reset();
+}); });
+
+$('upload').addEventListener('submit', (e) => { e.preventDefault(); run(async () => {
+  const gallery = $('gallery').value;
+  const photos = [...$('photos').files];
+  const zip = $('zip').files[0];
+  if (!photos.length && !zip) return say('Choose photos or a ZIP first.');
+  const failed = [];
+  busy = true;
+  try {
+    for (const [i, file] of photos.entries()) {
+      say('Uploading photo ' + (i + 1) + ' of ' + photos.length + ': ' + file.name);
+      try {
+        const small = await thumbnail(file);
+        await send(gallery, file.name, 'photo', file.type, file);
+        await send(gallery, file.name, 'thumb', 'image/jpeg', small);
+      } catch { failed.push(file.name); }
+    }
+    if (zip) {
+      say('Uploading the ZIP. This can take a long time.');
+      try { await send(gallery, zip.name, 'zip', 'application/zip', zip); } catch { failed.push(zip.name); }
+    }
+  } finally { busy = false; }
+  await refresh(gallery);
+  if (failed.length) return say('Finished, but these did not upload. Choose them again: ' + failed.join(', '));
+  $('upload').reset(); $('gallery').value = gallery;
+  say('Upload finished.');
+}); });
+
+$('signout').addEventListener('click', signOut);
+if (token) run(refresh);
+</script>
+</body>
+</html>
