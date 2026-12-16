@@ -8,7 +8,7 @@ import { env, SafeError } from './http.mjs';
 function accountId() {
   const id = env('R2_ACCOUNT_ID').trim();
   if (/^[0-9a-f]{32}$/.test(id)) return id;
-  throw new SafeError(`R2_ACCOUNT_ID is not a 32 character account ID tokenlike=${/^cf[a-z]*_/i.test(id)}`);
+  throw new SafeError('R2_ACCOUNT_ID is not a 32 character account ID');
 }
 
 function sign(method, key, { query, headers, expires } = {}) {

@@ -40,6 +40,6 @@ export const handle = (method, fn) => async (req, context) => {
     return await fn(req, context);
   } catch (e) {
     console.error(e instanceof SafeError ? e.message : `unexpected ${e.name}`);
-    return fail(500, e instanceof SafeError ? `TEMP ${e.message}` : `TEMP unexpected ${e.name}`);
+    return fail(500, 'Something went wrong on our side. Please try again later.');
   }
 };
