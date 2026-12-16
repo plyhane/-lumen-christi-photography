@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { presign } from '../lib/sigv4.mjs';
 import { startSession, version } from '../lib/auth.mjs';
 import { newCode, isCode, safeName, uploadKey } from '../lib/gallery.mjs';
-import { parseList } from '../lib/store.mjs';
+import { attachment, parseList } from '../lib/store.mjs';
 import login from '../functions/gallery-login.mjs';
 import logout from '../functions/gallery-logout.mjs';
 import photos from '../functions/gallery-photos.mjs';
@@ -128,7 +128,11 @@ test('sessions end on sign out, password change, pause, expiry and delete', asyn
   const meta = JSON.parse(bucket.get(`galleries/${gallery}/meta.json`).body);
   const session = async (ago) => (await startSession('client', gallery, version(meta.password), Date.now() - ago)).cookie.split(';')[0];
   assert.equal((await see(await session(0))).status, 200);
-  assert.equal((await see(await session(3 * 3600_000))).status, 401, 'expired');
+  const expired = await session(3 * 3600_000);
+  const sessionFiles = () => [...bucket.keys()].filter((k) => k.startsWith('_private/sessions/')).length;
+  const before = sessionFiles();
+  assert.equal((await see(expired)).status, 401, 'expired');
+  assert.equal(sessionFiles(), before - 1, 'an expired session is removed from storage');
   assert.equal((await see('__Host-gallery=made-up')).status, 401);
 
   const third = await open();
@@ -215,4 +219,10 @@ test('a wrong account ID is refused before any request is made', async () => {
     globalThis.fetch = realFetch;
     process.env.R2_ACCOUNT_ID = good;
   }
+});
+
+test('download names keep accents for browsers that understand them, and stay safe for the rest', () => {
+  assert.equal(attachment('café.jpg'), `attachment; filename="cafe.jpg"; filename*=UTF-8''caf%C3%A9.jpg`);
+  assert.equal(attachment("Smith's (1).jpg"), `attachment; filename="Smith's (1).jpg"; filename*=UTF-8''Smith%27s%20%281%29.jpg`);
+  assert.equal(attachment('写真.jpg'), `attachment; filename="__.jpg"; filename*=UTF-8''%E5%86%99%E7%9C%9F.jpg`);
 });

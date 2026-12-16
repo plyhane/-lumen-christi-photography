@@ -43,10 +43,19 @@ export const uploadUrl = (key, type, size) =>
 
 export const LINK_SECONDS = 600;
 
+// RFC 5987: encodeURIComponent leaves !'()* alone, so encode those too.
+const encode5987 = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+
+// "café.jpg" is saved as café.jpg by browsers that read filename*, and as cafe.jpg by the rest.
+export function attachment(filename) {
+  const plain = filename.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]|["\\]/g, '_');
+  return `attachment; filename="${plain}"; filename*=UTF-8''${encode5987(filename)}`;
+}
+
 export const downloadUrl = (key, filename, expires = LINK_SECONDS) =>
   sign('GET', key, {
     expires,
-    query: filename ? { 'response-content-disposition': `attachment; filename="${filename}"` } : {},
+    query: filename ? { 'response-content-disposition': attachment(filename) } : {},
   });
 
 export async function readJson(key) {

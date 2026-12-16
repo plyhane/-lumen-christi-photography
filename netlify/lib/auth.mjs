@@ -55,7 +55,11 @@ export async function startSession(kind, sub, ver, now = Date.now()) {
 export async function readSession(req, kind, now = Date.now()) {
   const token = tokenFrom(req, kind);
   const session = token && (await readJson(sessionKey(token)));
-  return session && session.kind === kind && session.exp > now ? session : null;
+  if (!session || session.kind !== kind) return null;
+  if (session.exp > now) return session;
+  // Expired: tidy it away. If that fails, the answer is still "not signed in".
+  await remove(sessionKey(token)).catch(() => {});
+  return null;
 }
 
 export async function endSession(req, kind) {
