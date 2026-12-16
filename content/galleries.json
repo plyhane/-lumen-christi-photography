@@ -22,7 +22,8 @@
     },
     {
       "title": "Red Skies",
-      "image": "/images/uploads/img_4180.jpeg"
+      "image": "/images/uploads/img_4180.jpeg",
+      "alt": "Fiery red and orange sunset behind a water tower and bare trees"
     }
   ],
   "architecture": [
