@@ -22,7 +22,7 @@
   <style>
 :root{--cream:#f4f0e7;--paper:#fbf9f4;--sage:#a8ad91;--olive:#656d4c;--deep:#30372c;--brown:#766657;--line:#ded8ca}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--deep);font-family:Georgia,'Times New Roman',serif}a{color:inherit}.sans{font-family:Arial,Helvetica,sans-serif;letter-spacing:.12em;text-transform:uppercase}
-header{position:absolute;z-index:3;top:0;left:0;width:100%;display:flex;justify-content:space-between;align-items:center;padding:26px 6vw;color:#fff}
+header{position:absolute;z-index:3;top:0;left:0;width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;padding:26px 6vw;color:#fff}
 .brand {
   display: flex;
   align-items: center;
@@ -37,7 +37,7 @@ header{position:absolute;z-index:3;top:0;left:0;width:100%;display:flex;justify-
   width: clamp(190px, 26vw, 340px);
   height: auto;
 }
-nav{display:flex;gap:28px}nav a{font:12px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;text-decoration:none}nav a:hover{opacity:.7}
+nav{display:flex;flex-wrap:wrap;gap:14px 28px}nav a{font:12px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;text-decoration:none}nav a:hover{opacity:.7}
 .hero{min-height:690px;height:88vh;max-height:900px;position:relative;display:flex;align-items:flex-end;background:#34392f url('images/nature-sunset-trees.jpg') center 44%/cover no-repeat;color:white}
 .hero:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,19,14,.48),rgba(14,19,14,.06) 38%,rgba(14,19,14,.62))}
 .hero-copy{position:relative;padding:0 9vw 94px;max-width:900px}.eyebrow{font:12px Arial,sans-serif;letter-spacing:.25em;text-transform:uppercase;color:#e2dfd0}
@@ -62,7 +62,7 @@ section{padding:95px 8vw}.intro{text-align:center;background:var(--cream)}.secti
 <a class="brand" href="#home" aria-label="Lumen Christi Photography home">
   <img src="images/lumen-christi-photography-logo.webp" alt="Lumen Christi Photography">
 </a>
-<nav><a href="#about">About</a><a href="bookings.html">Bookings</a></nav>
+<nav><a href="#about">About</a><a href="bookings.html">Bookings</a><a href="galleries.html">Client Galleries</a></nav>
 </header>
 <main id="main" tabindex="-1">
 <section class="hero" id="home">
