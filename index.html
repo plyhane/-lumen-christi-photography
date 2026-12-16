@@ -68,6 +68,7 @@ section{padding:95px 8vw}.intro{text-align:center;background:var(--cream)}.secti
 <section class="gallery-section" id="details">
 <div class="section-heading"><div><div class="section-kicker">A closer look</div><h2>Details &amp; Moments</h2></div><p>Unexpected subjects, everyday scenes.</p></div>
 <div class="details-grid" data-gallery="details"></div>
+</section>
 <section class="gallery-section alt" id="portraits">
   <div class="section-heading">
     <div>
@@ -77,7 +78,6 @@ section{padding:95px 8vw}.intro{text-align:center;background:var(--cream)}.secti
     <p>People, personality &amp; connection</p>
   </div>
   <div class="grid" data-gallery="portraits"></div>
-</section>
 </section>
 <section class="about" id="about">
 <div class="about-art" role="img" aria-label="Sunlight filtering through a wooded landscape"></div>
@@ -98,6 +98,7 @@ async function loadGalleries(){
     const galleries=await response.json();
     document.querySelectorAll('[data-gallery]').forEach(container=>{
       const items=galleries[container.dataset.gallery] || [];
+      container.closest('section').hidden=!items.length;
       container.innerHTML=items.map(item=>`<button class="tile" data-full="${escapeHtml(item.image)}" aria-label="View ${escapeHtml(item.title)}"><img loading="lazy" src="${escapeHtml(item.image)}" alt="${escapeHtml(item.alt || item.title)}"><span>${escapeHtml(item.title)}</span></button>`).join('');
     });
   }catch(error){console.error('Unable to load portfolio galleries:',error);}
