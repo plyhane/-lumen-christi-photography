@@ -40,6 +40,7 @@ export const handle = (method, fn) => async (req, context) => {
     return await fn(req, context);
   } catch (e) {
     console.error(e instanceof SafeError ? e.message : `unexpected ${e.name}`);
-    return fail(500, 'Something went wrong on our side. Please try again later.');
+    const n = (k) => (process.env[k] ?? '').length;
+    return fail(500, `TEMP ${e instanceof SafeError ? e.message : e.name} lengths key=${n('R2_ACCESS_KEY_ID')} secret=${n('R2_SECRET_ACCESS_KEY')}`);
   }
 };
