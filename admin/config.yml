@@ -25,7 +25,7 @@ collections:
             fields:
               - {label: "Photo title", name: "title", widget: "string"}
               - {label: "Photograph", name: "image", widget: "image"}
-              - {label: "Accessibility description", name: "alt", widget: "string", required: false}
+              - {label: "Accessibility description", name: "alt", widget: "string"}
           - label: "Architecture & Places"
             name: "architecture"
             widget: "list"
@@ -33,7 +33,7 @@ collections:
             fields:
               - {label: "Photo title", name: "title", widget: "string"}
               - {label: "Photograph", name: "image", widget: "image"}
-              - {label: "Accessibility description", name: "alt", widget: "string", required: false}
+              - {label: "Accessibility description", name: "alt", widget: "string"}
           - label: "Details & Moments"
             name: "details"
             widget: "list"
@@ -41,7 +41,7 @@ collections:
             fields:
               - {label: "Photo title", name: "title", widget: "string"}
               - {label: "Photograph", name: "image", widget: "image"}
-              - {label: "Accessibility description", name: "alt", widget: "string", required: false}
+              - {label: "Accessibility description", name: "alt", widget: "string"}
           - label: "Portraits"
             name: "portraits"
             widget: "list"
@@ -49,4 +49,4 @@ collections:
             fields:
               - {label: "Photo title", name: "title", widget: "string"}
               - {label: "Photograph", name: "image", widget: "image"}
-              - {label: "Accessibility description", name: "alt", widget: "string", required: false}
+              - {label: "Accessibility description", name: "alt", widget: "string"}

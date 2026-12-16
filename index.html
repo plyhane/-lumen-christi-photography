@@ -26,30 +26,32 @@ header{position:absolute;z-index:3;top:0;left:0;width:100%;display:flex;justify-
   width: clamp(190px, 26vw, 340px);
   height: auto;
 }
-nav{display:flex;gap:28px}nav a{font:10px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;text-decoration:none}nav a:hover{opacity:.7}
+nav{display:flex;gap:28px}nav a{font:12px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;text-decoration:none}nav a:hover{opacity:.7}
 .hero{min-height:690px;height:88vh;max-height:900px;position:relative;display:flex;align-items:flex-end;background:#34392f url('images/nature-sunset-trees.jpg') center 44%/cover no-repeat;color:white}
 .hero:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,19,14,.48),rgba(14,19,14,.06) 38%,rgba(14,19,14,.62))}
-.hero-copy{position:relative;padding:0 9vw 94px;max-width:900px}.eyebrow{font:10px Arial,sans-serif;letter-spacing:.25em;text-transform:uppercase;color:#e2dfd0}
+.hero-copy{position:relative;padding:0 9vw 94px;max-width:900px}.eyebrow{font:12px Arial,sans-serif;letter-spacing:.25em;text-transform:uppercase;color:#e2dfd0}
 h1{font-weight:normal;font-size:clamp(42px,7vw,82px);line-height:1.02;margin:20px 0 18px;letter-spacing:-.035em}.hero p{font-size:19px;font-style:italic;margin:0 0 30px;color:#f1ede2}
-.button{display:inline-block;padding:14px 22px;border:1px solid rgba(255,255,255,.8);font:10px Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;transition:.2s}.button:hover{background:#fff;color:var(--deep)}
-section{padding:95px 8vw}.intro{text-align:center;background:var(--cream)}.section-kicker{font:10px Arial,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--olive)}h2{font-weight:normal;font-size:clamp(34px,4vw,52px);margin:16px 0 20px}.intro p{max-width:670px;margin:0 auto;color:#625e53;font-size:17px;line-height:1.85}
-.gallery-section{padding-top:85px}.section-heading{display:flex;justify-content:space-between;align-items:end;margin-bottom:30px}.section-heading p{font-size:15px;color:var(--brown);font-style:italic;margin:0 0 5px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.tile{position:relative;overflow:hidden;background:#e4dfd3;cursor:pointer;min-height:220px;border:0;padding:0;text-align:left}.tile img{display:block;width:100%;height:100%;min-height:250px;object-fit:cover;transition:transform .55s}.tile:hover img{transform:scale(1.035)}.tile span{position:absolute;left:17px;bottom:16px;color:white;font:10px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;text-shadow:0 1px 8px #000}
+.button{display:inline-block;padding:14px 22px;border:1px solid rgba(255,255,255,.8);font:12px Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;transition:.2s}.button:hover{background:#fff;color:var(--deep)}
+section{padding:95px 8vw}.intro{text-align:center;background:var(--cream)}.section-kicker{font:12px Arial,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--olive)}h2{font-weight:normal;font-size:clamp(34px,4vw,52px);margin:16px 0 20px}.intro p{max-width:670px;margin:0 auto;color:#625e53;font-size:17px;line-height:1.85}
+.gallery-section{padding-top:85px}.section-heading{display:flex;justify-content:space-between;align-items:end;margin-bottom:30px}.section-heading p{font-size:15px;color:var(--brown);font-style:italic;margin:0 0 5px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.tile{position:relative;overflow:hidden;background:#e4dfd3;cursor:pointer;min-height:220px;border:0;padding:0;text-align:left}.tile img{display:block;width:100%;height:100%;min-height:250px;object-fit:cover;transition:transform .55s}.tile:hover img{transform:scale(1.035)}.tile span{position:absolute;left:17px;bottom:16px;color:white;font:12px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;text-shadow:0 1px 8px #000}
 .alt{background:var(--cream)}.details-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.details-grid .tile img{height:330px}
 .about{display:grid;grid-template-columns:1fr 1fr;gap:8vw;align-items:center}.about-art{min-height:410px;background:url('images/nature-golden-hour.jpg') center/cover}.about-copy p{font-size:17px;line-height:1.9;color:#625e53}.about-note{font-style:italic;color:var(--olive)!important}
-.connect{text-align:center;background:var(--deep);color:var(--cream)}.connect p{color:#d4d0c4;font-size:17px;line-height:1.7}.connect .button{margin-top:12px}.footer{background:#252b23;color:#c9c6b9;padding:25px 8vw;display:flex;justify-content:space-between;gap:20px;font:9px Arial,sans-serif;letter-spacing:.13em;text-transform:uppercase}
+.connect{text-align:center;background:var(--deep);color:var(--cream)}.connect p{color:#d4d0c4;font-size:17px;line-height:1.7}.connect .button{margin-top:12px}.footer{background:#252b23;color:#c9c6b9;padding:25px 8vw;display:flex;justify-content:space-between;gap:20px;font:12px Arial,sans-serif;letter-spacing:.13em;text-transform:uppercase}
 .lightbox{display:none;position:fixed;z-index:10;inset:0;background:rgba(15,18,14,.94);align-items:center;justify-content:center;padding:5vh 5vw}.lightbox.open{display:flex}.lightbox img{max-width:92vw;max-height:85vh;object-fit:contain}.close{position:absolute;top:22px;right:28px;color:white;background:none;border:0;font-size:36px;cursor:pointer}
-@media(max-width:760px){header{padding:20px 5vw}.brand-name{font-size:10px}nav{gap:13px}nav a{font-size:8px}.hero{min-height:620px;height:82vh}.hero-copy{padding:0 7vw 75px}section{padding:70px 7vw}.grid{grid-template-columns:1fr 1fr}.tile{min-height:180px}.tile img{min-height:190px}.about{grid-template-columns:1fr}.about-art{min-height:300px;order:2}.section-heading{display:block}.section-heading p{margin-top:8px}.footer{flex-direction:column}}
-@media(max-width:430px){nav{gap:9px}nav a{letter-spacing:.08em}.brand-mark{width:31px;height:31px}.grid{gap:8px}.tile img{min-height:155px}.details-grid{grid-template-columns:1fr}.details-grid .tile img{height:260px}}
+@media(max-width:760px){header{padding:20px 5vw}.brand img{width:165px}nav{gap:13px}nav a{font-size:12px}.hero{min-height:620px;height:82vh}.hero-copy{padding:0 7vw 75px}section{padding:70px 7vw}.grid{grid-template-columns:1fr 1fr}.tile{min-height:180px}.tile img{min-height:190px}.about{grid-template-columns:1fr}.about-art{min-height:300px;order:2}.section-heading{display:block}.section-heading p{margin-top:8px}.footer{flex-direction:column}}
+@media(max-width:430px){nav{gap:9px}nav a{letter-spacing:.08em}header{padding:16px 4vw}.brand img{width:150px}.grid{gap:8px}.tile img{min-height:155px}.details-grid{grid-template-columns:1fr}.details-grid .tile img{height:260px}}
+.skip{position:absolute;left:8px;top:-60px;z-index:20;background:#fff;color:var(--deep);padding:10px 14px;font:14px Arial,sans-serif}.skip:focus{top:8px}.tile:focus-visible{outline:3px solid var(--olive);outline-offset:2px}body.locked{overflow:hidden}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header>
 <a class="brand" href="#home" aria-label="Lumen Christi Photography home">
   <img src="images/lumen-christi-photography-logo.webp" alt="Lumen Christi Photography">
 </a>
 <nav><a href="#about">About</a><a href="bookings.html">Bookings</a></nav>
 </header>
-<main>
+<main id="main" tabindex="-1">
 <section class="hero" id="home">
 <div class="hero-copy"><div class="eyebrow">A photography portfolio · Skiatook, Oklahoma</div><h1>Lumen Christi<br>Photography</h1><p>Finding beauty in the light around us.</p><a class="button" href="#collections">Explore the collection</a></div>
 </section>
@@ -89,7 +91,8 @@ section{padding:95px 8vw}.intro{text-align:center;background:var(--cream)}.secti
 <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Photograph preview"><button class="close" aria-label="Close image preview">&times;</button><img src="" alt=""></div>
 <script>
 document.getElementById('year').textContent=new Date().getFullYear();
-const box=document.getElementById('lightbox'), preview=box.querySelector('img');
+const box=document.getElementById('lightbox'), preview=box.querySelector('img'), closeButton=box.querySelector('.close');
+let opener=null;
 function escapeHtml(value){return String(value ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
 // Netlify Image CDN resizes on the fly, so large uploads from /admin/ stay quick.
 function sized(path,width){return '/.netlify/images?url='+encodeURIComponent('/'+String(path).replace(/^\//,''))+'&w='+width;}
@@ -112,11 +115,16 @@ document.addEventListener('click',e=>{
   const tile=e.target.closest('.tile');
   if(!tile || !tile.dataset.full) return;
   preview.dataset.original=tile.dataset.full;fallBack(preview);preview.src=sized(tile.dataset.full,2000);preview.alt=tile.querySelector('img')?.alt || '';box.classList.add('open');
+  opener=tile;document.body.classList.add('locked');closeButton.focus();
 });
 loadGalleries();
-function closeBox(){box.classList.remove('open');preview.onerror=null;preview.removeAttribute('src')}
+function closeBox(){if(!box.classList.contains('open'))return;box.classList.remove('open');document.body.classList.remove('locked');opener?.focus();preview.onerror=null;preview.removeAttribute('src')}
 box.querySelector('.close').addEventListener('click',closeBox);
 box.addEventListener('click',e=>{if(e.target===box)closeBox()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeBox()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')closeBox();
+  // Close is the only control in the viewer, so Tab stays on it.
+  if(e.key==='Tab' && box.classList.contains('open')){e.preventDefault();closeButton.focus();}
+});
 </script>
 </body></html>
