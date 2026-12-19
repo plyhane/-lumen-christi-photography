@@ -25,6 +25,8 @@ input{width:100%;padding:12px;font:16px Arial,sans-serif;border:1px solid #8d897
 .button{display:inline-block;padding:14px 22px;background:var(--olive);color:white;border:1px solid var(--olive);border-radius:3px;cursor:pointer;text-decoration:none;text-align:center;font:12px Arial,sans-serif;letter-spacing:.15em;text-transform:uppercase}
 .button.quiet{background:transparent;color:var(--deep)}.button:disabled{opacity:.6;cursor:wait}
 form .button{width:100%;margin-top:24px}
+textarea{width:100%;min-height:130px;padding:12px;font:16px/1.5 Arial,sans-serif;border:1px solid #8d897c;border-radius:3px;background:white;color:var(--deep);resize:vertical}
+.review{max-width:620px;margin:56px auto 0;padding-top:36px;border-top:1px solid var(--line)}.review h2{font-weight:normal;font-size:28px;margin:0 0 10px}.review p{margin:0}.review #review-left{font:13px Arial,sans-serif;margin-top:6px}.review .error{margin-top:16px}.review .error:empty{display:none}
 .error{color:#9b1c1c;font:15px/1.5 Arial,sans-serif;margin:16px 0 0}.error:empty{display:none}
 :focus-visible{outline:3px solid #b5791f;outline-offset:2px}#title:focus{outline:none}
 .toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px;margin-bottom:28px}.toolbar p{margin:0}.actions{display:flex;flex-wrap:wrap;gap:10px}
@@ -71,6 +73,18 @@ footer{background:#252b23;color:#c9c6b9;padding:24px 7vw;display:flex;justify-co
   <p class="error" id="gallery-error" role="alert"></p>
   <p><button class="button" id="retry" type="button" hidden>Try again</button></p>
   <ul class="grid" id="grid"></ul>
+  <section class="review" aria-labelledby="review-title">
+    <h2 id="review-title">Leave a review (optional)</h2>
+    <p id="review-note">Only your photographer can read this. It is not shown on the website.</p>
+    <form id="review-form">
+      <label for="review">Your review</label>
+      <textarea id="review" maxlength="1000" required aria-describedby="review-note review-left"></textarea>
+      <p id="review-left">Up to 1,000 characters.</p>
+      <button class="button" id="review-send" type="submit">Send review</button>
+      <p class="error" id="review-error" role="alert"></p>
+    </form>
+    <p id="review-done" role="status" tabindex="-1"></p>
+  </section>
 </section>
 </main>
 <dialog id="viewer" aria-labelledby="viewer-name">
@@ -187,12 +201,27 @@ viewer.addEventListener('close',()=>{
   $('grid').children[current]?.querySelector('.open').focus();
 });
 $('signout').addEventListener('click',async()=>{
-  try{await call('/api/gallery/logout',{method:'POST'});signOut();}
+  try{await call('/api/gallery/logout',{method:'POST'});$('review').value='';signOut();}
   catch{$('gallery-error').textContent='Sign out did not work. Please try again.';}
 });
 $('retry').addEventListener('click',load);
 
-function enter(){$('login').hidden=true;$('gallery').hidden=false;$('title').focus();}
+$('review').addEventListener('input',()=>{$('review-left').textContent=(1000-$('review').value.length).toLocaleString('en')+' characters left.';});
+$('review-form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const button=$('review-send');
+  button.disabled=true;$('review-error').textContent='';
+  try{
+    await call('/api/gallery/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:$('review').value})});
+    $('review').value='';$('review-form').hidden=true;
+    $('review-done').textContent='Thank you. Your review was sent.';$('review-done').focus();
+  }catch(error){
+    // Signed out meanwhile: what they wrote stays in the box for after they sign in again.
+    if(error.status===401)signOut(error.message);else $('review-error').textContent=error.message;
+  }finally{button.disabled=false;}
+});
+
+function enter(){$('review-form').hidden=false;$('review-done').textContent='';$('review-error').textContent='';$('login').hidden=true;$('gallery').hidden=false;$('title').focus();}
 
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();

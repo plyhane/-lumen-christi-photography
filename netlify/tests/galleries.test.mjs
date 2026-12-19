@@ -10,6 +10,8 @@ import logout from '../functions/gallery-logout.mjs';
 import photos from '../functions/gallery-photos.mjs';
 import adminLogin from '../functions/admin-login.mjs';
 import admin from '../functions/admin.mjs';
+import review from '../functions/gallery-review.mjs';
+import { cleanReview } from '../lib/reviews.mjs';
 
 Object.assign(process.env, {
   R2_ACCOUNT_ID: '0123456789abcdef0123456789abcdef', R2_BUCKET: 'bucket', R2_ACCESS_KEY_ID: 'id', R2_SECRET_ACCESS_KEY: 'key',
@@ -308,4 +310,62 @@ test('broken or missing dates: the gallery stays closed and the owner can still 
     assert.ok(Date.parse((await res.json()).closes) > Date.now() + 13 * DAY);
     assert.equal((await signIn(gallery, 'blue-river-42', ip)).status, 200, 'open again');
   }
+});
+
+const send = (text, cookie, more) => review(req('POST', { text, ...more }, { cookie }));
+const reviewKeys = () => [...bucket.keys()].filter((k) => k.startsWith('_private/reviews/'));
+const readReviews = async (auth) => (await (await act('GET', 'reviews', null, auth)).json()).reviews;
+
+test('a client review reaches the owner only, and outlives the gallery', async () => {
+  const auth = await owner();
+  const a = await makeGallery(auth, 'blue-river-42', 'a.jpg');
+  const b = await makeGallery(auth, 'green-hill-77', 'b.jpg');
+  const cookie = cookieOf(await signIn(a, 'blue-river-42'));
+  const text = '<img src=x onerror=alert(1)>\nLovely photos, café!';
+  // Naming another gallery changes nothing: the review belongs to the signed-in one.
+  assert.equal((await send(text, cookie, { gallery: b, title: 'Someone else' })).status, 200);
+  assert.deepEqual(reviewKeys(), [`_private/reviews/${a}/1`]);
+  assert.ok(!(await (await see(cookie)).text()).includes('Lovely'), 'clients never get reviews back');
+
+  for (const who of [{}, { cookie }]) assert.equal((await act('GET', 'reviews', null, who)).status, 401);
+  const [found] = await readReviews(auth);
+  assert.equal(found.text, text, 'kept as written; the page shows it as plain text');
+  assert.equal(found.title, 'Sample Gallery');
+
+  await act('POST', 'delete', { gallery: a }, auth);
+  assert.equal((await readReviews(auth)).length, 1, 'still there after the gallery is deleted');
+
+  for (const who of [{}, { cookie }, { cookie: auth.cookie }]) assert.notEqual((await act('POST', 'review-delete', { id: found.id }, who)).status, 200);
+  for (const id of ['../sessions/x', `${a}/6`, `${a}/1/..`, '', null, { a: 1 }]) assert.equal((await act('POST', 'review-delete', { id }, auth)).status, 400);
+  assert.equal(reviewKeys().length, 1, 'refused requests removed nothing');
+  assert.equal((await act('POST', 'review-delete', { id: found.id }, auth)).status, 200);
+  assert.deepEqual(await readReviews(auth), []);
+});
+
+test('reviews need an open gallery, our own page, and sensible text', async () => {
+  const auth = await owner();
+  const gallery = await makeGallery(auth, 'blue-river-42', 'a.jpg');
+  const cookie = cookieOf(await signIn(gallery, 'blue-river-42'));
+  assert.equal((await send('hello')).status, 401, 'not signed in');
+  assert.equal((await send('hello', auth.cookie)).status, 401, 'the owner is not a client');
+  assert.equal((await review(req('POST', { text: 'hello' }, { cookie, origin: 'https://evil.test' }))).status, 403);
+  for (const bad of ['', '  \n ', undefined, 5, ['x'], 'x'.repeat(1001)]) assert.equal((await send(bad, cookie)).status, 400);
+  await act('POST', 'enabled', { gallery, enabled: false }, auth);
+  assert.equal((await send('hello', cookie)).status, 401, 'paused');
+  await act('POST', 'enabled', { gallery, enabled: true }, auth);
+  setMeta(gallery, { expires: new Date(Date.now() - 1000).toISOString() });
+  assert.equal((await send('hello', cookie)).status, 401, 'closed');
+  assert.deepEqual(reviewKeys(), []);
+  assert.equal(cleanReview(' a\r\nb\u0000\u0007\u202ec '), 'a\nbc', 'line breaks stay, hidden control marks go');
+});
+
+test('a gallery holds at most 5 reviews, even when many are sent at once', async () => {
+  const auth = await owner();
+  const gallery = await makeGallery(auth, 'blue-river-42', 'a.jpg');
+  const cookie = cookieOf(await signIn(gallery, 'blue-river-42'));
+  const results = await Promise.all(Array.from({ length: 12 }, (_, i) => send(`review ${i}`, cookie)));
+  assert.equal(results.filter((r) => r.status === 200).length, 5);
+  assert.equal(reviewKeys().length, 5);
+  assert.equal(new Set((await readReviews(auth)).map((r) => r.text)).size, 5, 'none overwrote another');
+  assert.equal((await send('one more', cookie)).status, 409);
 });
