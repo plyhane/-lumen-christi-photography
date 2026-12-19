@@ -98,7 +98,7 @@ footer{background:#252b23;color:#c9c6b9;padding:24px 7vw;display:flex;justify-co
 const $=id=>document.getElementById(id);
 $('year').textContent=new Date().getFullYear();
 const KEY='lcp-gallery', viewer=$('viewer');
-let signedIn=false, photos=[], expires=0, current=0, loading=null, lastRetry=0;
+let signedIn=false, galleryCode='', photos=[], expires=0, current=0, loading=null, lastRetry=0;
 
 // Photo names and titles are only ever set with textContent or properties, never as HTML.
 function make(tag,props){return Object.assign(document.createElement(tag),props);}
@@ -201,25 +201,34 @@ viewer.addEventListener('close',()=>{
   $('grid').children[current]?.querySelector('.open').focus();
 });
 $('signout').addEventListener('click',async()=>{
-  try{await call('/api/gallery/logout',{method:'POST'});$('review').value='';signOut();}
+  try{await call('/api/gallery/logout',{method:'POST'});setDraft('');signOut();}
   catch{$('gallery-error').textContent='Sign out did not work. Please try again.';}
 });
 $('retry').addEventListener('click',load);
 
-$('review').addEventListener('input',()=>{$('review-left').textContent=(1000-$('review').value.length).toLocaleString('en')+' characters left.';});
+function countDraft(){$('review-left').textContent=(1000-$('review').value.length).toLocaleString('en')+' characters left.';}
+function setDraft(text){$('review').value=text;countDraft();}
+$('review').addEventListener('input',countDraft);
 $('review-form').addEventListener('submit',async e=>{
   e.preventDefault();
   const button=$('review-send');
   button.disabled=true;$('review-error').textContent='';
   try{
     await call('/api/gallery/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:$('review').value})});
-    $('review').value='';$('review-form').hidden=true;
+    setDraft('');$('review-form').hidden=true;
     $('review-done').textContent='Thank you. Your review was sent.';$('review-done').focus();
   }catch(error){
-    // Signed out meanwhile: what they wrote stays in the box for after they sign in again.
+    // Signed out meanwhile: what they wrote stays in the box, but only for this same gallery (see openedGallery).
     if(error.status===401)signOut(error.message);else $('review-error').textContent=error.message;
   }finally{button.disabled=false;}
 });
+
+// An unsent review belongs to the gallery it was written in, so another gallery starts with an empty box.
+function openedGallery(code){
+  code=code.toLowerCase();
+  if(code!==galleryCode)setDraft('');
+  galleryCode=code;
+}
 
 function enter(){$('review-form').hidden=false;$('review-done').textContent='';$('review-error').textContent='';$('login').hidden=true;$('gallery').hidden=false;$('title').focus();}
 
@@ -229,7 +238,7 @@ $('form').addEventListener('submit',async e=>{
   button.disabled=true;$('login-error').textContent='';
   try{
     const data=await call('/api/gallery/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gallery:code,password:$('password').value})});
-    signedIn=true;sessionStorage.setItem(KEY,JSON.stringify({code}));
+    openedGallery(code);signedIn=true;sessionStorage.setItem(KEY,JSON.stringify({code}));
     $('password').value='';$('title').textContent=data.title;$('count').textContent='Loading your photos…';
     enter();load();
   }catch(error){$('login-error').textContent=error.message;}
@@ -240,7 +249,7 @@ const wanted=new URLSearchParams(location.search).get('g')||'';
 let saved=null;
 try{saved=JSON.parse(sessionStorage.getItem(KEY));}catch{}
 $('code').value=wanted||saved?.code||'';
-if(saved&&(!wanted||wanted===saved.code)){signedIn=true;$('count').textContent='Loading your photos…';enter();load();}
+if(saved&&(!wanted||wanted===saved.code)){openedGallery(saved.code);signedIn=true;$('count').textContent='Loading your photos…';enter();load();}
 </script>
 </body>
 </html>
