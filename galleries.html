@@ -127,16 +127,23 @@ function signOut(message){
 
 // Fetches the list; also used to get fresh links, which only last an hour.
 function load(){
-  return loading||=(async()=>{
+  if(loading)return loading;
+  const asked=galleryCode, stale=()=>!signedIn||asked!==galleryCode;
+  const mine=loading=(async()=>{
     try{
       const data=await call('/api/gallery/photos');
+      if(stale())return false;
+      // All tabs share one sign-in. Never show another gallery's photos here: ask for this one again.
+      if(data.gallery!==galleryCode){signOut('This browser is now signed in to a different gallery. Please sign in to this one again.');return false;}
       show(data);return true;
     }catch(error){
+      if(stale())return false;
       if(error.status===401)signOut(error.message);
       else{$('gallery-error').textContent=error.message;$('retry').hidden=false;}
       return false;
-    }finally{loading=null;}
+    }finally{if(loading===mine)loading=null;}
   })();
+  return mine;
 }
 
 function show(data){
@@ -211,14 +218,16 @@ function setDraft(text){$('review').value=text;countDraft();}
 $('review').addEventListener('input',countDraft);
 $('review-form').addEventListener('submit',async e=>{
   e.preventDefault();
-  const button=$('review-send');
+  const button=$('review-send'), asked=galleryCode;
   button.disabled=true;$('review-error').textContent='';
   try{
     await call('/api/gallery/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gallery:galleryCode,text:$('review').value})});
+    if(asked!==galleryCode)return;
     setDraft('');$('review-form').hidden=true;
     $('review-done').textContent='Thank you. Your review was sent.';$('review-done').focus();
   }catch(error){
     // Signed out meanwhile: what they wrote stays in the box, but only for this same gallery (see openedGallery).
+    if(asked!==galleryCode)return;
     if(error.status===401)signOut(error.message);else $('review-error').textContent=error.message;
   }finally{button.disabled=false;}
 });
@@ -226,7 +235,7 @@ $('review-form').addEventListener('submit',async e=>{
 // An unsent review belongs to the gallery it was written in, so another gallery starts with an empty box.
 function openedGallery(code){
   code=code.toLowerCase();
-  if(code!==galleryCode)setDraft('');
+  if(code!==galleryCode){setDraft('');loading=null;}
   galleryCode=code;
 }
 

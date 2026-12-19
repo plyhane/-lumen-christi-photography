@@ -88,6 +88,7 @@ test('create, upload, sign in, list: links are short, exact and read-only', asyn
   const listing = await see(cookieOf(res));
   assert.equal(listing.headers.get('cache-control'), 'no-store');
   const view = await listing.json();
+  assert.equal(view.gallery, gallery, 'the page can check which gallery this is');
   assert.deepEqual(view.photos.map((p) => p.name), ['a 1.jpg']);
   assert.match(view.photos[0].thumbUrl, /thumbs\/a%201\.jpg\.jpg\?/);
   assert.match(view.photos[0].downloadUrl, /response-content-disposition=attachment/);

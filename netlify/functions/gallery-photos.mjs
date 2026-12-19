@@ -8,6 +8,7 @@ export default handle('GET', async (req) => {
   if (response) return response;
   const { photos, zip } = contents(code, await list(prefix(code)));
   return json({
+    gallery: code, // so the page can tell if another tab has signed in to a different gallery
     title: meta.title,
     linksExpireAt: new Date(Date.now() + LINK_SECONDS * 1000).toISOString(),
     photos: photos.map((p) => ({
