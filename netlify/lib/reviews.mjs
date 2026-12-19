@@ -10,7 +10,7 @@ const ID = /^[a-z0-9-]{1,60}\/[1-5]$/;
 
 // Keeps line breaks; drops control characters and the invisible marks that can reorder text on screen.
 export const cleanReview = (text) =>
-  String(text).replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n]|[\u202a-\u202e\u2066-\u2069]/gu, '').trim();
+  String(text).replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n]|\p{Bidi_Control}/gu, '').trim();
 
 // Returns 'saved', 'full', or 'busy' if the storage refused every free place just now.
 export async function saveReview(code, title, text) {

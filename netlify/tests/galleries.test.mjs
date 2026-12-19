@@ -359,6 +359,10 @@ test('reviews need an open gallery, our own page, and sensible text', async () =
   assert.equal((await send(gallery, 'hello', cookie)).status, 401, 'closed');
   assert.deepEqual(reviewKeys(), []);
   assert.equal(cleanReview(' a\r\nb\u0000\u0007\u202ec '), 'a\nbc', 'line breaks stay, hidden control marks go');
+  for (const mark of '\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069') {
+    assert.equal(cleanReview(`a${mark}b`), 'ab', `U+${mark.codePointAt(0).toString(16)} can reorder text`);
+  }
+  assert.equal(cleanReview('שלום café 👨‍👩‍👧'), 'שלום café 👨‍👩‍👧', 'other languages and emoji are kept');
 });
 
 test('a gallery holds at most 5 reviews, even when many are sent at once', async () => {
