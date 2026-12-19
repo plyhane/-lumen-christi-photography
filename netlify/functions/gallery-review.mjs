@@ -5,7 +5,10 @@ import { cleanReview, MAX_REVIEW, saveReview } from '../lib/reviews.mjs';
 export default handle('POST', async (req) => {
   const { response, code, meta } = await clientGallery(req);
   if (response) return response;
-  const { text } = await body(req);
+  const { gallery, text } = await body(req);
+  // The page says which gallery it is showing. That never chooses the gallery, but if another tab has signed in
+  // to a different one since, refuse, so a review cannot land under the wrong client. 401 sends the page to sign-in.
+  if (gallery !== code) return fail(401, 'This browser is now signed in to a different gallery. Please sign in to this one again to send your review.');
   const review = typeof text === 'string' ? cleanReview(text) : '';
   if (!review) return fail(400, 'Please write something first.');
   if (review.length > MAX_REVIEW) return fail(400, `Please keep it under ${MAX_REVIEW} characters.`);

@@ -214,7 +214,7 @@ $('review-form').addEventListener('submit',async e=>{
   const button=$('review-send');
   button.disabled=true;$('review-error').textContent='';
   try{
-    await call('/api/gallery/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:$('review').value})});
+    await call('/api/gallery/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gallery:galleryCode,text:$('review').value})});
     setDraft('');$('review-form').hidden=true;
     $('review-done').textContent='Thank you. Your review was sent.';$('review-done').focus();
   }catch(error){
