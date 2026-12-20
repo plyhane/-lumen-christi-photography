@@ -104,13 +104,19 @@ let signedIn=false, galleryCode='', photos=[], expires=0, current=0, loading=nul
 function make(tag,props){return Object.assign(document.createElement(tag),props);}
 function megabytes(bytes){return bytes>=1e9?(bytes/1e9).toFixed(1)+' GB':Math.max(1,Math.round(bytes/1e6))+' MB';}
 
+// The web host sometimes fails for a moment. Loading again is safe, so try up to 3 times.
+// Anything that sends something (a sign-in, a review) has options and is sent only once.
 async function call(url,options){
   let response;
-  try{response=await fetch(url,options);}
-  catch{throw new Error('We could not reach the server. Check your connection and try again.');}
+  for(let attempt=1;;attempt++){
+    response=await fetch(url,options).catch(()=>null);
+    if(options||attempt===3||(response&&response.status<500))break;
+    await new Promise(done=>setTimeout(done,attempt*1000));
+  }
+  if(!response)throw new Error('We could not reach the server. Check your connection and try again.');
   const body=await response.json().catch(()=>null);
   if(!response.ok||!body){
-    const fallback=response.status===429?'Too many tries. Please wait a few minutes and try again.':'Something went wrong. Please try again.';
+    const fallback=response.status===429?'Too many tries. Please wait a few minutes and try again.':response.status>=500?'The website is having trouble right now. Please wait a minute and try again.':'Something went wrong. Please try again.';
     throw Object.assign(new Error(body?.error||fallback),{status:response.status});
   }
   return body;
