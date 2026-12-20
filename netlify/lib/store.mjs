@@ -1,6 +1,7 @@
 // Everything that touches the private R2 bucket. Layout:
 //   galleries/<code>/meta.json, photos/<name>, thumbs/<name>.jpg, zip/<name>.zip
 //   _private/sessions/..., _private/throttle/...  (sign-ins and wrong-guess counters)
+//   _private/reviews/<code>/<1 to 5>  (client reviews, kept when the gallery is deleted)
 import { presign } from './sigv4.mjs';
 import { env, SafeError } from './http.mjs';
 

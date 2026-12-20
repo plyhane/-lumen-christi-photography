@@ -1,16 +1,14 @@
-import { readSession, version } from '../lib/auth.mjs';
-import { CLOSED, contents, isClosed, isCode, metaKey, prefix } from '../lib/gallery.mjs';
-import { fail, handle, json } from '../lib/http.mjs';
-import { downloadUrl, LINK_SECONDS, list, readJson } from '../lib/store.mjs';
+import { clientGallery } from '../lib/client.mjs';
+import { contents, prefix } from '../lib/gallery.mjs';
+import { handle, json } from '../lib/http.mjs';
+import { downloadUrl, LINK_SECONDS, list } from '../lib/store.mjs';
 
-// Which gallery is shown comes only from the signed-in session, never from anything the browser sends.
 export default handle('GET', async (req) => {
-  const session = await readSession(req, 'client');
-  const meta = session && isCode(session.sub) ? await readJson(metaKey(session.sub)) : null;
-  if (!meta?.enabled || session.ver !== version(meta.password)) return fail(401, 'Please sign in again.');
-  if (isClosed(meta)) return fail(401, CLOSED);
-  const { photos, zip } = contents(session.sub, await list(prefix(session.sub)));
+  const { response, code, meta } = await clientGallery(req);
+  if (response) return response;
+  const { photos, zip } = contents(code, await list(prefix(code)));
   return json({
+    gallery: code, // so the page can tell if another tab has signed in to a different gallery
     title: meta.title,
     linksExpireAt: new Date(Date.now() + LINK_SECONDS * 1000).toISOString(),
     photos: photos.map((p) => ({

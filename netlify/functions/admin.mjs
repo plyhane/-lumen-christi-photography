@@ -1,6 +1,7 @@
 import { endSession, hashPassword, ownerVersion, readSession, sameText } from '../lib/auth.mjs';
 import { closesAt, contents, extendedTo, isClosed, isCode, MAX_GALLERIES, MAX_GALLERY_BYTES, MAX_GALLERY_FILES, metaKey, newCode, prefix, uploadKey } from '../lib/gallery.mjs';
 import { body, fail, handle, json } from '../lib/http.mjs';
+import { allReviews, removeReview } from '../lib/reviews.mjs';
 import { list, readJson, remove, uploadUrl, writeJson } from '../lib/store.mjs';
 
 const goodPassword = (p) => typeof p === 'string' && p.length >= 10 && p.length <= 200;
@@ -22,6 +23,7 @@ export default handle('*', async (req, context) => {
   if (session?.ver !== ownerVersion()) return fail(401, 'Please sign in again.');
   const route = `${req.method} ${context.params.action}`;
   if (route === 'GET galleries') return json({ galleries: await galleries(), csrf: session.csrf });
+  if (route === 'GET reviews') return json({ reviews: await allReviews() });
   // Every change needs the token that only our own upload page can read.
   if (!sameText(req.headers.get('x-csrf') ?? '', session.csrf)) return fail(403, 'Please reload the page and try again.');
   if (route === 'POST logout') return json({ ok: true }, 200, { 'set-cookie': await endSession(req, 'owner') });
@@ -37,6 +39,9 @@ export default handle('*', async (req, context) => {
     await writeJson(metaKey(code), { title, created, expires: closesAt({ created }), enabled: true, password: await hashPassword(data.password) });
     return json({ gallery: code });
   }
+
+  // Before the gallery check below: a review can outlive its gallery.
+  if (route === 'POST review-delete') return (await removeReview(data.id)) ? json({ ok: true }) : fail(400, 'That review was not found.');
 
   const code = data.gallery;
   const meta = isCode(code) ? await readJson(metaKey(code)) : null;
@@ -89,4 +94,4 @@ export default handle('*', async (req, context) => {
   return fail(404, 'Not found.');
 });
 
-export const config = { path: '/api/admin/:action(galleries|uploads|password|enabled|extend|delete|logout)' };
+export const config = { path: '/api/admin/:action(galleries|uploads|password|enabled|extend|delete|logout|reviews|review-delete)' };

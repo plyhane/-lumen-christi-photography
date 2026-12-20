@@ -29,6 +29,13 @@ Closed galleries are marked CLOSED on your upload page. Delete them when you no 
 "Pause" closes a gallery without removing it; "Resume" opens it again.
 "Delete" removes the gallery and its photos for good. Delete old galleries to keep storage cheap.
 
+## Client reviews
+Under their photos, clients see an optional "Leave a review" box. They can leave it empty.
+You read the reviews on your upload page, under "Client reviews". Only you can see them; nothing is shown on the website.
+Reviews stay there when a gallery closes or is deleted. "Delete review" removes one for good.
+Each gallery can hold 5 reviews of up to 1,000 characters each.
+The box tells clients that only you can read their review, so ask a client first if you ever want to publish one.
+
 ## Limits to know about
 - Anyone with both the link and the password can download the photos, and a client can pass them on.
 - A photo already downloaded cannot be taken back.
