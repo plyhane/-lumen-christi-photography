@@ -62,15 +62,25 @@ let csrf = null; // the sign-in itself is an HttpOnly cookie
 let busy = false;
 window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
 
+// The web host sometimes fails for a moment. Loading a list again is safe, so try up to 3 times; changes are sent only once.
 async function api(method, path, data) {
-  const res = await fetch('/api/admin/' + path, {
-    method,
-    headers: { ...(csrf && { 'x-csrf': csrf }), ...(data && { 'content-type': 'application/json' }) },
-    body: data && JSON.stringify(data),
-  });
+  let res;
+  for (let attempt = 1; ; attempt++) {
+    res = await fetch('/api/admin/' + path, {
+      method,
+      headers: { ...(csrf && { 'x-csrf': csrf }), ...(data && { 'content-type': 'application/json' }) },
+      body: data && JSON.stringify(data),
+    }).catch(() => null);
+    if (method !== 'GET' || attempt === 3 || (res && res.status < 500)) break;
+    await new Promise((done) => setTimeout(done, attempt * 1000));
+  }
+  if (!res) throw new Error('We could not reach the server. Check your connection and try again.');
   const out = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== 'login') signOut();
-  if (!res.ok) throw new Error(out.error || (res.status === 429 ? 'Too many tries. Wait a minute.' : 'Something went wrong.'));
+  if (!res.ok) {
+    const fallback = res.status === 429 ? 'Too many tries. Wait a minute.' : res.status >= 500 ? 'The website is having trouble right now. Please wait a minute and try again.' : 'Something went wrong.';
+    throw Object.assign(new Error(out.error || fallback), { status: res.status });
+  }
   return out;
 }
 function signOut() { csrf = null; $('app').hidden = true; $('signin').hidden = false; }
@@ -227,7 +237,8 @@ $('upload').addEventListener('submit', (e) => { e.preventDefault(); run(async ()
 }); });
 
 $('signout').addEventListener('click', () => run(async () => { await api('POST', 'logout'); signOut(); }));
-refresh().then(showReviews).catch(() => {}); // already signed in from earlier? show the list
+// Already signed in from earlier? Show the list. Not signed in (401) is normal here; anything else is worth saying.
+refresh().then(showReviews).catch((e) => { if (e.status !== 401) say(e.message); });
 </script>
 </body>
 </html>
