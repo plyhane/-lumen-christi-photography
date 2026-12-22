@@ -58,6 +58,18 @@ test('photo text is escaped, and building twice gives the same page', () => {
   assert.equal(read(dir, 'index.html'), once);
 });
 
+test('a gallery with no photos starts hidden, one with photos does not', () => {
+  const dir = copy();
+  build(dir, {});
+  const html = read(dir, 'index.html');
+  assert.match(html, /<section hidden class="gallery-section alt" id="portraits">/);
+  assert.match(html, /<section class="gallery-section" id="nature">/);
+  writeFileSync(join(dir, 'content/galleries.json'), JSON.stringify({ portraits: [{ title: 'P', image: 'images/p.jpg', alt: 'p' }] }));
+  build(dir, {});
+  assert.match(read(dir, 'index.html'), /<section class="gallery-section alt" id="portraits">/);
+  assert.match(read(dir, 'index.html'), /<section hidden class="gallery-section" id="nature">/);
+});
+
 test('Google ownership tag: added only when set, and only the code is accepted', () => {
   assert.equal(verificationTag({}), '');
   assert.equal(verificationTag({ GOOGLE_SITE_VERIFICATION: 'abcDEF_123-xyz' }), '<meta name="google-site-verification" content="abcDEF_123-xyz">\n');

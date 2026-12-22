@@ -27,9 +27,13 @@ const sitePath = (path) => '/' + String(path).replace(/^\//, '');
 const sized = (path, width) => '/.netlify/images?url=' + encodeURIComponent(sitePath(path)) + '&w=' + width;
 export const tile = (item) => `<button class="tile" data-full="${escapeHtml(item.image)}" aria-label="View ${escapeHtml(item.title)}"><img draggable="false" loading="lazy" src="${escapeHtml(sized(item.image, 800))}" data-original="${escapeHtml(item.image)}" alt="${escapeHtml(item.alt || item.title)}"><span>${escapeHtml(item.title)}</span></button>`;
 
+// An empty gallery's whole section starts hidden, as loadGalleries() does once the page runs.
 export function fillGalleries(html, galleries) {
-  return html.replace(/(<div class="[^"]*" data-gallery="(\w+)">)[\s\S]*?(<\/div>)/g, (_, open, name, close) =>
-    open + (galleries[name] || []).map(tile).join('') + close);
+  return html
+    .replace(/(<div class="[^"]*" data-gallery="(\w+)">)[\s\S]*?(<\/div>)/g, (_, open, name, close) =>
+      open + (galleries[name] || []).map(tile).join('') + close)
+    .replace(/<section( hidden)?( [^>]*>)((?:(?!<section)[\s\S])*?data-gallery="(\w+)")/g, (_, hidden, rest, inside, name) =>
+      `<section${galleries[name]?.length ? '' : ' hidden'}${rest}${inside}`);
 }
 
 export function sitemap(origin, galleries) {
