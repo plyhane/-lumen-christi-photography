@@ -3,3 +3,5 @@
 /node_modules/*  /  404!
 /package.json  /  404!
 /package-lock.json  /  404!
+/scripts/*  /  404!
+/netlify.toml  /  404!

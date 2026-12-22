@@ -1,0 +1,4 @@
+# Before each publish, fill in the site address, the homepage photos and the sitemap.
+# See scripts/build-site.mjs. Everything else stays as set in Netlify.
+[build]
+  command = "node scripts/build-site.mjs"
