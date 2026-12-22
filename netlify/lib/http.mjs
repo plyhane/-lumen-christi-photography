@@ -33,9 +33,10 @@ export async function body(req) {
 export const sameOrigin = (req) => req.headers.get('origin') === new URL(req.url).origin;
 
 // Wraps a handler: changes are only accepted from our own pages, and failures show a plain message.
-export const handle = (method, fn) => async (req, context) => {
+// anyOrigin is only for calls from another server that proves itself another way (Stripe's signed webhook).
+export const handle = (method, fn, { anyOrigin = false } = {}) => async (req, context) => {
   if (req.method !== method && method !== '*') return fail(405, 'Not allowed.');
-  if (req.method !== 'GET' && !sameOrigin(req)) return fail(403, 'Not allowed.');
+  if (req.method !== 'GET' && !anyOrigin && !sameOrigin(req)) return fail(403, 'Not allowed.');
   try {
     return await fn(req, context);
   } catch (e) {
