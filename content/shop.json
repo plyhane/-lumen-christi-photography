@@ -1,0 +1,41 @@
+{
+  "open": false,
+  "note": "Sample items and sample prices. Nothing can be bought until \"open\" is true. Prices are in cents (2500 = $25.00).",
+  "downloadDays": 7,
+  "downloadTimes": 5,
+  "items": [
+    {
+      "id": "evening-light",
+      "title": "Evening light",
+      "preview": "images/nature-sunset-trees.jpg",
+      "alt": "Brilliant sunset glowing through the branches of trees",
+      "file": "shop/evening-light.jpg",
+      "price": 2500,
+      "prints": true
+    },
+    {
+      "id": "street-stories",
+      "title": "Street stories",
+      "preview": "images/architecture-route66.jpg",
+      "alt": "Black and white nighttime street scene with historic brick storefronts and Route 66 signage",
+      "file": "shop/street-stories.jpg",
+      "price": 2500,
+      "prints": true
+    },
+    {
+      "id": "little-wonders",
+      "title": "Little wonders",
+      "preview": "images/details-insect.jpg",
+      "alt": "Close-up of an insect resting on a sunlit concrete surface",
+      "file": "shop/little-wonders.jpg",
+      "price": 2000,
+      "prints": false
+    }
+  ],
+  "printShipping": 800,
+  "printSizes": [
+    { "id": "8x10", "label": "8 × 10 in print", "price": 3500, "printfulVariant": null },
+    { "id": "11x14", "label": "11 × 14 in print", "price": 5500, "printfulVariant": null },
+    { "id": "16x20", "label": "16 × 20 in print", "price": 8500, "printfulVariant": null }
+  ]
+}

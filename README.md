@@ -16,6 +16,8 @@ To add or change photos, see [docs/adding-photos.md](docs/adding-photos.md).
 
 To get found on Google or move to your own domain, see [docs/search-and-domain.md](docs/search-and-domain.md). Before each publish, Netlify runs `scripts/build-site.mjs` (set in `netlify.toml`), which fills in the site address, the homepage photos and the sitemap.
 
+The shop (downloads and prints through Stripe and Printful) and how to set it up: [docs/shop.md](docs/shop.md).
+
 ## How publishing works
 
 The photo manager is [Decap CMS](https://decapcms.org) using its **GitHub** sign-in (`admin/config.yml`). Each person signs in with their own GitHub account and needs write access to this repository.

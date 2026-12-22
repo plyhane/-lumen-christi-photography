@@ -9,3 +9,6 @@
 /gallery-admin*
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
+/shop-order*
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY

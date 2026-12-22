@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f0e7">
+<meta name="description" content="Buy digital downloads and prints of photographs by Lumen Christi Photography, Skiatook, Oklahoma.">
+<!-- Kept out of search results while the shop shows sample items. Remove this line when it opens. -->
+<meta name="robots" content="noindex">
+<title>Shop | Lumen Christi Photography</title>
+<link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<style>
+:root{--cream:#f4f0e7;--paper:#fbf9f4;--olive:#656d4c;--deep:#30372c;--line:#ded8ca}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--deep);font-family:Georgia,'Times New Roman',serif}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;padding:24px 7vw;background:var(--deep);color:var(--cream)}
+.brand{display:flex;background:var(--cream);padding:8px 12px;border-radius:4px}.brand img{display:block;width:clamp(165px,26vw,340px);height:auto}
+nav{display:flex;flex-wrap:wrap;gap:14px 25px}nav a{font:12px Arial,sans-serif;letter-spacing:.15em;text-transform:uppercase;text-decoration:none;color:inherit}nav a[aria-current]{text-decoration:underline;text-underline-offset:6px}
+main{min-height:72vh;padding:60px 7vw}
+h1{font-weight:normal;font-size:clamp(38px,6vw,60px);margin:0 0 14px}
+.lead{font-size:18px;line-height:1.7;color:#625e53;max-width:680px;margin:0 0 30px}
+.notice{background:var(--cream);border:1px solid var(--line);padding:14px 18px;font:15px/1.5 Arial,sans-serif;margin:0 0 30px;max-width:680px}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:34px 24px;list-style:none;margin:0;padding:0}
+.items img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#e4dfd3;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+.items h2{font-weight:normal;font-size:26px;margin:14px 0 12px}
+.buy{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:block;font:12px Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin:0 0 6px}
+select{padding:11px;font:15px Arial,sans-serif;border:1px solid #8d897c;border-radius:3px;background:white;color:var(--deep);max-width:100%}
+.button{display:inline-block;padding:13px 18px;background:var(--olive);color:white;border:1px solid var(--olive);border-radius:3px;cursor:pointer;font:12px Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.button.quiet{background:transparent;color:var(--deep)}.button:disabled{opacity:.6;cursor:wait}
+.error{color:#9b1c1c;font:15px/1.5 Arial,sans-serif;margin:10px 0 0}.error:empty{display:none}
+.small{font:14px/1.6 Arial,sans-serif;color:#625e53;margin-top:40px;max-width:680px}
+:focus-visible{outline:3px solid #b5791f;outline-offset:2px}
+footer{background:#252b23;color:#c9c6b9;padding:24px 7vw;display:flex;justify-content:space-between;gap:18px;font:12px Arial,sans-serif;letter-spacing:.13em;text-transform:uppercase}
+.skip{position:absolute;left:8px;top:-60px;z-index:20;background:#fff;color:var(--deep);padding:10px 14px;font:14px Arial,sans-serif}.skip:focus{top:8px}
+@media(max-width:600px){header{padding:20px 5vw}main{padding:36px 5vw}footer{flex-direction:column}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a class="brand" href="index.html" aria-label="Lumen Christi Photography home"><img src="images/lumen-christi-photography-logo.webp" alt="Lumen Christi Photography"></a><nav><a href="index.html#about">About</a><a href="shop.html" aria-current="page">Shop</a><a href="bookings.html">Bookings</a><a href="galleries.html">Client Galleries</a></nav></header>
+<main id="main" tabindex="-1">
+<h1>Shop</h1>
+<p class="lead">Take a photograph home: as a full-size digital download, or as a print posted to your door.</p>
+<p class="notice" id="notice" hidden>These are sample photos and sample prices. The shop is not open yet.</p>
+<noscript><p class="notice">Please turn on JavaScript to see the shop.</p></noscript>
+<p class="error" id="load-error" role="alert"></p>
+<ul class="items" id="items"></ul>
+<p class="small">You pay on Stripe's secure page; this website never sees your card. A download link works for a few days after you pay. Prints are checked by the photographer before they go to print, and are posted within the US only.</p>
+</main>
+<footer><span>© <span id="year"></span> Lumen Christi Photography</span><span>Skiatook, Oklahoma · Finding beauty in the light around us</span></footer>
+<script>
+const $=id=>document.getElementById(id);
+$('year').textContent=new Date().getFullYear();
+const money=c=>'$'+(c/100).toFixed(2).replace(/\.00$/,'');
+function make(tag,props){return Object.assign(document.createElement(tag),props);}
+const sized=(path,w)=>'/.netlify/images?url='+encodeURIComponent('/'+String(path).replace(/^\//,''))+'&w='+w;
+
+// Prices shown here are for reading only: the server takes them from the same list and Stripe charges that.
+async function buy(button,error,order){
+  button.disabled=true;error.textContent='';
+  try{
+    const res=await fetch('/api/shop/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(order)}).catch(()=>null);
+    if(!res)throw new Error('We could not reach the server. Check your connection and try again.');
+    const data=await res.json().catch(()=>null);
+    if(!res.ok||!data?.url)throw new Error(data?.error||'Something went wrong. Please try again.');
+    location.assign(data.url);
+  }catch(e){error.textContent=e.message;button.disabled=false;}
+}
+
+function card(item,shop){
+  const li=make('li');
+  const img=make('img',{src:sized(item.preview,800),alt:item.alt||item.title,loading:'lazy',draggable:false});
+  img.onerror=()=>{img.onerror=null;img.src=item.preview;};
+  const error=make('p',{className:'error'});error.setAttribute('role','alert');
+  const download=make('button',{type:'button',className:'button',textContent:'Download '+money(item.price)});
+  download.setAttribute('aria-label','Buy '+item.title+' as a digital download, '+money(item.price));
+  download.addEventListener('click',()=>buy(download,error,{item:item.id,kind:'download'}));
+  const buyRow=make('div',{className:'buy'});buyRow.append(download);
+  const sizes=shop.printSizes.filter(s=>Number.isInteger(s.printfulVariant)||!shop.open);
+  if(item.prints&&sizes.length){
+    const id='size-'+item.id, wrap=make('div');
+    const select=make('select',{id});
+    for(const s of sizes)select.append(make('option',{value:s.id,textContent:s.label+' · '+money(s.price)}));
+    const label=make('label',{textContent:'Print size',htmlFor:id});
+    const print=make('button',{type:'button',className:'button quiet',textContent:'Order print'});
+    print.setAttribute('aria-label','Order a print of '+item.title);
+    print.addEventListener('click',()=>buy(print,error,{item:item.id,kind:'print',size:select.value}));
+    wrap.append(label,select);buyRow.append(wrap,print);
+  }
+  li.append(img,make('h2',{textContent:item.title}),buyRow,error);
+  return li;
+}
+
+fetch('/content/shop.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json();}).then(shop=>{
+  $('notice').hidden=shop.open;
+  $('items').replaceChildren(...shop.items.map(i=>card(i,shop)));
+  if(shop.printShipping)$('items').after(make('p',{className:'small',textContent:'Prints: '+money(shop.printShipping)+' shipping per order.'}));
+}).catch(()=>{$('load-error').textContent='The shop could not load. Please reload the page.';});
+</script>
+</body>
+</html>
