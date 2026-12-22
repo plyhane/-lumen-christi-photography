@@ -20,19 +20,26 @@ Google Search Console is Google's free tool that shows whether Google has found 
 
 Google can take a few days to a few weeks to show new pages. That is normal.
 
-## B. When you have your domain
+## B. When you have your domain (bought at Cloudflare)
 
-1. **Buy the domain.** Netlify can sell it to you (**Domain management**, then **Add a domain**), or you can buy it from a domain company and connect it.
-2. **Connect it.** In Netlify: your site, then **Domain management**, then **Add a domain**. Type the domain, press **Verify**, then **Add domain**, and follow the steps Netlify shows. Netlify sets up the padlock (HTTPS) by itself.
-3. **Make it the main address.** In **Domain management**, open the menu (**Options**) next to the new domain and choose **Set as primary domain**. Netlify then sends visitors from the old address to the new one.
-4. **Republish.** **Deploys**, then **Trigger deploy**, then **Deploy site**. The pages now use the new address.
-5. **Let the upload page reach your photo storage.** In Cloudflare: **R2**, your bucket, **Settings**, **CORS policy**, **Edit**. Add your new address (for example `"https://lumenchristiphotography.com"`) to the `AllowedOrigins` list, next to the old one, and **Save**. Without this, uploading client photos stops working. See [client-galleries.md](client-galleries.md).
-6. **Tell Google.** In Search Console, **Add property**, then the **Domain** box on the left, and type the domain without `https://`. Google shows a line that starts with `google-site-verification=`. Add it as a **TXT record** where your domain is managed (in Netlify: **Domains**, your domain, **Add new record**, type **TXT**, name `@`, value that line). Press **Verify**, then submit `sitemap.xml` again, as in step A8.
-7. Clients and you will need to sign in again once, on the new address.
+Cloudflare keeps the domain's **DNS**: the address book that tells the internet where your website and email live. Netlify keeps the website. You connect the two once.
+
+1. **Buy the domain.** In Cloudflare: **Domain Registration**, then **Register Domains**. Search for the name, then buy it.
+2. **Tell Netlify about it.** In Netlify: your site, then **Domain management**, then **Add a domain**. Type the domain (for example `lumenchristiphotography.com`), press **Verify**, then **Add domain**. If Netlify offers to move the DNS to Netlify, say no: keep it at Cloudflare. Netlify then shows the records to add. Leave that page open.
+3. **Point the domain at Netlify.** In Cloudflare: your domain, then **DNS**, then **Records**, then **Add record**, once for each record Netlify showed. Usually:
+   - Type **CNAME**, name `www`, target `lumenchristiphotography.netlify.app`.
+   - Type **CNAME**, name `@` (the bare domain), target `apex-loadbalancer.netlify.com`. Cloudflare allows this for the bare domain.
+   - For each one, click the orange cloud so it turns **grey ("DNS only")**, then **Save**. Netlify then handles the traffic and the padlock itself; with the orange cloud on, the padlock can fail.
+4. **The padlock (HTTPS).** Back in Netlify, **Domain management**, then **HTTPS**, then **Verify DNS configuration**. Netlify sets up the padlock by itself. This can take from a few minutes to a day.
+5. **Make it the main address.** Netlify recommends the `www.` version when the DNS is outside Netlify, so use `www.lumenchristiphotography.com` (for example). In **Domain management**, open **Options** next to it and choose **Set as primary domain**. Netlify then sends visitors from the old address to the new one.
+6. **Republish.** **Deploys**, then **Trigger deploy**, then **Deploy site**. The pages now use the new address.
+7. **Let the upload page reach your photo storage.** In Cloudflare: **R2**, your bucket, **Settings**, **CORS policy**, **Edit**. Add both new addresses (for example `"https://www.lumenchristiphotography.com"` and `"https://lumenchristiphotography.com"`) to the `AllowedOrigins` list, next to the old one, and **Save**. Without this, uploading client photos stops working.
+8. **Tell Google.** In Search Console: **Add property**, then the **Domain** box on the left, then type the domain without `https://`. Google shows a line that starts with `google-site-verification=`. In Cloudflare: your domain, **DNS**, **Records**, **Add record**, type **TXT**, name `@`, content that line, **Save**. Back in Search Console press **Verify**, then submit `sitemap.xml` again, as in step A8.
+9. You and your clients will need to sign in again once, on the new address.
 
 ## C. Business email
 
-A business email (like `hello@yourdomain.com`) comes from an email company such as Google Workspace or Zoho Mail, not from the website. They give you a few **records** to add where the domain is managed (in Netlify: **Domains**, your domain, **Add new record**). No code changes.
+Cloudflare's free **Email Routing** can forward mail sent to an address like `hello@yourdomain.com` to the inbox you already use: your domain, then **Email**, then **Email Routing**, then follow the steps. To *send* from that address as well, you need an email company such as Google Workspace or Zoho Mail. They give you a few records to add in Cloudflare under **DNS**, then **Records**. No code changes either way.
 
 ## For developers
 
