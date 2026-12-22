@@ -41,7 +41,7 @@ dialog[open]{display:flex;flex-direction:column;gap:12px}
 dialog img{flex:1;min-height:0;width:100%;object-fit:contain}
 .bar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px}
 .bar .button{background:transparent;color:var(--cream);border-color:var(--cream)}
-.print{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;font:14px Arial,sans-serif}.print select{padding:10px;font:15px Arial,sans-serif;border-radius:3px;max-width:100%}.print .error{color:#ffb4a8;margin:0;width:100%;text-align:center}
+.print{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;font:14px Arial,sans-serif}.print select{padding:10px;font:15px Arial,sans-serif;border-radius:3px;max-width:100%}.print .error{color:#ffb4a8;margin:0;width:100%;text-align:center}.print p{color:#e6e2d6;margin:0;text-align:center}
 #viewer-name{margin:0;color:var(--cream);font:14px Arial,sans-serif;text-align:center;overflow-wrap:anywhere}
 body.locked{overflow:hidden}
 footer{background:#252b23;color:#c9c6b9;padding:24px 7vw;display:flex;justify-content:space-between;gap:18px;font:12px Arial,sans-serif;letter-spacing:.13em;text-transform:uppercase}
@@ -194,7 +194,10 @@ function expired(){
 }
 
 function view(index){
-  current=(index+photos.length)%photos.length;
+  const next=(index+photos.length)%photos.length;
+  // A different photo closes the print form, so an order is always for the photo on screen.
+  if(next!==current)$('print').hidden=true;
+  current=next;
   const photo=photos[current];
   if(!photo){viewer.close();return;}
   if($('big').getAttribute('src')!==photo.viewUrl)$('big').src=photo.viewUrl;
@@ -223,8 +226,8 @@ $('print').addEventListener('submit',async e=>{
     const data=await call('/api/gallery/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gallery:galleryCode,photo:photo.name,size:$('print-size').value})});
     location.assign(data.url);
   }catch(error){
-    if(error.status===401)signOut(error.message);else $('print-error').textContent=error.message;
     button.disabled=false;
+    if(error.status===401)signOut(error.message);else{$('print-error').textContent=error.message;button.focus();}
   }
 });
 
@@ -240,7 +243,8 @@ $('big').addEventListener('error',()=>{if(viewer.open)expired();});
 $('close').addEventListener('click',()=>viewer.close());
 $('prev').addEventListener('click',()=>view(current-1));
 $('next').addEventListener('click',()=>view(current+1));
-viewer.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')view(current-1);if(e.key==='ArrowRight')view(current+1);});
+// Arrow keys in the print form change the size, not the photo.
+viewer.addEventListener('keydown',e=>{if(e.target.closest('form'))return;if(e.key==='ArrowLeft')view(current-1);if(e.key==='ArrowRight')view(current+1);});
 viewer.addEventListener('close',()=>{
   document.body.classList.remove('locked');$('big').removeAttribute('src');$('print').hidden=true;
   $('grid').children[current]?.querySelector('.open').focus();
