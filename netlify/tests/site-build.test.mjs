@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build, siteOrigin, verificationTag, DEFAULT_ORIGIN } from '../../scripts/build-site.mjs';
+import { build, forwardRule, siteOrigin, verificationTag, DEFAULT_ORIGIN } from '../../scripts/build-site.mjs';
 
 const root = new URL('../../', import.meta.url).pathname;
 function copy() {
   const dir = mkdtempSync(join(tmpdir(), 'site-'));
-  for (const f of ['index.html', 'bookings.html', 'robots.txt', 'sitemap.xml', 'content']) cpSync(join(root, f), join(dir, f), { recursive: true });
+  for (const f of ['index.html', 'bookings.html', 'robots.txt', 'sitemap.xml', '_redirects', 'content']) cpSync(join(root, f), join(dir, f), { recursive: true });
   return dir;
 }
 const read = (dir, f) => readFileSync(join(dir, f), 'utf8');
@@ -77,4 +77,20 @@ test('Google ownership tag: added only when set, and only the code is accepted',
   const dir = copy();
   build(dir, { GOOGLE_SITE_VERIFICATION: 'abcDEF_123-xyz' });
   assert.match(read(dir, 'index.html'), /<meta charset="utf-8">\n<meta name="google-site-verification" content="abcDEF_123-xyz">/);
+});
+
+test('the old netlify.app address forwards to the main one, only once a main domain is set', () => {
+  const before = readFileSync(join(root, '_redirects'), 'utf8');
+  const dir = copy();
+  build(dir, {});
+  assert.equal(read(dir, '_redirects'), before, 'no main domain yet: no rule, so no loop');
+  assert.equal(forwardRule(DEFAULT_ORIGIN), '');
+  build(dir, { URL: 'https://lumenchristiphotography.com' });
+  build(dir, { URL: 'https://lumenchristiphotography.com' });
+  const after = read(dir, '_redirects');
+  const lines = after.split('\n').filter((l) => l && !l.startsWith('#'));
+  assert.equal(lines[0], 'https://lumenchristiphotography.netlify.app/*  https://lumenchristiphotography.com/:splat  301!', 'first rule, so it wins');
+  assert.equal(after.match(/301!/g).length, 1, 'added once');
+  assert.ok(after.endsWith(before), 'the other rules stay as they were');
+  assert.ok(!/deploy-preview|\*\.netlify\.app/.test(after), 'previews are not matched');
 });

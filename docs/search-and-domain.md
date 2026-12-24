@@ -38,4 +38,5 @@ A business email (like `hello@yourdomain.com`) comes from an email company such 
 
 - `netlify.toml` runs `scripts/build-site.mjs` before each publish. It replaces the site address in the pages, `robots.txt` and `sitemap.xml`, writes the portfolio photos into the homepage, and adds the Search Console tag when `GOOGLE_SITE_VERIFICATION` is set. It changes files in place: never commit its output.
 - The address comes from `SITE_URL` if set, else Netlify's `URL` (the primary domain), else the `netlify.app` address.
+- Once that address is not the `netlify.app` one, the build also puts a rule first in `_redirects` that forwards `https://lumenchristiphotography.netlify.app/*` to it (301). Deploy previews have their own addresses and are not affected.
 - Business details (JSON-LD in `index.html`) hold only facts that are on the page. Add no services, prices, reviews or street address unless they are real and Patrick agrees.
