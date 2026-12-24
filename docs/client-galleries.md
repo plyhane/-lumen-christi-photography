@@ -4,7 +4,7 @@ A client gallery is a private set of photos with its own link and password.
 The photos are stored in Cloudflare R2 (a private online folder), not in this website's files.
 
 ## Make a gallery
-1. Go to https://lumenchristiphotography.netlify.app/gallery-admin.html and sign in with your upload password.
+1. Go to https://lumenchristiphotography.com/gallery-admin.html and sign in with your upload password.
 2. Under "New client gallery", type the client's name, press "Suggest a password" (or type one, at least 10 characters) and press "Create gallery".
 3. Write the password down now. It is stored scrambled and cannot be shown again.
 
@@ -53,11 +53,11 @@ Leave Netlify's "sensitive variable policy" on its default (it stops strangers' 
 After changing a setting, the site has to be published again before it takes effect. Never put these in Slack, email or this repository.
 
 ## Storage rules in Cloudflare (set up once)
-Keep the bucket's public access off. Its "CORS policy" should allow only uploads from your own website:
+Keep the bucket's public access off. Its "CORS policy" should allow only uploads from your own website: its main address and the old `netlify.app` address. If you made `www.lumenchristiphotography.com` the main address, list that instead of `https://lumenchristiphotography.com`.
 ```json
 [
   {
-    "AllowedOrigins": ["https://lumenchristiphotography.netlify.app"],
+    "AllowedOrigins": ["https://lumenchristiphotography.com", "https://lumenchristiphotography.netlify.app"],
     "AllowedMethods": ["PUT"],
     "AllowedHeaders": ["content-type"],
     "MaxAgeSeconds": 3600

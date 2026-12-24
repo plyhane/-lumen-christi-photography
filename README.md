@@ -1,6 +1,6 @@
 # Lumen Christi Photography: website
 
-Live site: https://lumenchristiphotography.netlify.app. Netlify publishes it from the `main` branch of this repository.
+Live site: https://lumenchristiphotography.com. Netlify publishes it from the `main` branch of this repository.
 
 ## What is here
 
