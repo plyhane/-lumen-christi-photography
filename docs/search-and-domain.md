@@ -1,6 +1,6 @@
 # Getting found on Google, and moving to your own domain
 
-A **domain** is a web address you own, like `lumenchristiphotography.com`. Today the site uses Netlify's free address, `lumenchristiphotography.netlify.app`.
+A **domain** is a web address you own. The site's is `lumenchristiphotography.com`. Netlify's free address, `lumenchristiphotography.netlify.app`, sends visitors there.
 
 The site's address is **one setting**: Netlify's *primary domain*. Every page, the sitemap (the list of pages for Google) and the business details Google reads use it. Nothing in the code needs to change when the domain arrives.
 
@@ -9,14 +9,14 @@ The site's address is **one setting**: Netlify's *primary domain*. Every page, t
 Google Search Console is Google's free tool that shows whether Google has found your site, and lets you ask it to look.
 
 1. Go to https://search.google.com/search-console and sign in with your Google account.
-2. Choose **Add property**, then the **URL prefix** box on the right. Type `https://lumenchristiphotography.netlify.app/` and press **Continue**.
+2. Choose **Add property**, then the **URL prefix** box on the right. Type `https://lumenchristiphotography.com/` and press **Continue**. (If you already added the `netlify.app` address, add this one as well: Google treats them as two sites.)
 3. Under **HTML tag**, copy only the code between the quotes after `content=`. It looks like `aB3x…`. This code is not secret.
 4. In another tab, open https://app.netlify.com, choose your site, then **Site configuration**, then **Environment variables**, then **Add a variable**, then **Add a single variable**.
 5. Key: `GOOGLE_SITE_VERIFICATION`. Value: the code from step 3. Press **Create variable**.
 6. Choose **Deploys**, then **Trigger deploy**, then **Deploy site**. Wait until it says **Published** (about a minute).
 7. Back in Search Console, press **Verify**.
 8. In Search Console, open **Sitemaps** on the left, type `sitemap.xml` and press **Submit**.
-9. At the top, paste `https://lumenchristiphotography.netlify.app/` into the search box, press Enter, then **Request indexing**.
+9. At the top, paste `https://lumenchristiphotography.com/` into the search box, press Enter, then **Request indexing**.
 
 Google can take a few days to a few weeks to show new pages. That is normal.
 
@@ -31,7 +31,7 @@ Cloudflare keeps the domain's **DNS**: the address book that tells the internet 
    - Type **CNAME**, name `www`, target `lumenchristiphotography.netlify.app`.
    - For each one, click the orange cloud so it turns **grey ("DNS only")**, then **Save**. Netlify then handles the traffic and the padlock itself; with the orange cloud on, the padlock can fail.
 4. **The padlock (HTTPS).** Back in Netlify, **Domain management**, then **HTTPS**, then **Verify DNS configuration**. Netlify sets up the padlock by itself. This can take from a few minutes to a day.
-5. **Make it the main address.** Choose `lumenchristiphotography.com` or `www.lumenchristiphotography.com`: both work. (Netlify slightly prefers `www.` when the DNS is outside Netlify.) In **Domain management**, open **Options** next to the one you chose and choose **Set as primary domain**. Netlify then sends visitors from the other one (with or without `www.`) to it by itself. The old `netlify.app` address keeps working on its own; your developer can add a rule that forwards it to the new address too, once the new address works.
+5. **Make it the main address.** Choose `lumenchristiphotography.com` or `www.lumenchristiphotography.com`: both work. (Netlify slightly prefers `www.` when the DNS is outside Netlify.) In **Domain management**, open **Options** next to the one you chose and choose **Set as primary domain**. Netlify then sends visitors from the other one (with or without `www.`) to it by itself. Netlify also sends the old `netlify.app` address there by itself.
 6. **Republish.** **Deploys**, then **Trigger deploy**, then **Deploy site**. The pages now use the new address.
 7. **Let the upload page reach your photo storage.** In Cloudflare: **R2**, your bucket, **Settings**, **CORS policy**, **Edit**. Make the `AllowedOrigins` line list your main address and the old one, then **Save**:
    `"AllowedOrigins": ["https://lumenchristiphotography.com", "https://lumenchristiphotography.netlify.app"],`
@@ -47,4 +47,5 @@ Cloudflare's free **Email Routing** can forward mail sent to an address like `he
 
 - `netlify.toml` runs `scripts/build-site.mjs` before each publish. It replaces the site address in the pages, `robots.txt` and `sitemap.xml`, writes the portfolio photos into the homepage, and adds the Search Console tag when `GOOGLE_SITE_VERIFICATION` is set. It changes files in place: never commit its output.
 - The address comes from `SITE_URL` if set, else Netlify's `URL` (the primary domain), else the `netlify.app` address.
+- Once a custom domain is primary, Netlify itself answers the `netlify.app` address with a 301 to it, keeping the path and query (checked on 24 Dec 2026). No `_redirects` rule is needed. Deploy previews keep their own addresses.
 - Business details (JSON-LD in `index.html`) hold only facts that are on the page. Add no services, prices, reviews or street address unless they are real and Patrick agrees.

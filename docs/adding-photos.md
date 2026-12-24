@@ -15,7 +15,7 @@
 
 ## Add a photo
 
-1. Go to https://lumenchristiphotography.netlify.app/admin/
+1. Go to https://lumenchristiphotography.com/admin/
 2. Sign in with GitHub.
 3. Click **Photography Galleries**, then **Gallery Photos**.
 4. Find the gallery you want: Nature & Landscapes, Architecture & Places, Details & Moments, or Portraits.
