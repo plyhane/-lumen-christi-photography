@@ -50,3 +50,38 @@ collections:
               - {label: "Photo title", name: "title", widget: "string"}
               - {label: "Photograph", name: "image", widget: "image"}
               - {label: "Accessibility description", name: "alt", widget: "string"}
+
+  - name: "shop"
+    label: "Shop"
+    files:
+      - name: "shop"
+        label: "Shop items and prices"
+        file: "content/shop.json"
+        format: "json"
+        fields:
+          - {label: "Shop is open (people can buy)", name: "open", widget: "boolean", default: false}
+          - {label: "Note (not shown on the site)", name: "note", widget: "text", required: false}
+          - {label: "Days a download link works", name: "downloadDays", widget: "number", value_type: "int", min: 1, max: 30, default: 7}
+          - {label: "Downloads allowed per purchase", name: "downloadTimes", widget: "number", value_type: "int", min: 1, max: 20, default: 5}
+          - label: "Photos for sale"
+            name: "items"
+            widget: "list"
+            summary: "{{fields.title}}"
+            fields:
+              - {label: "Short name (lowercase letters, numbers and dashes)", name: "id", widget: "string", pattern: ["^[a-z0-9]+(-[a-z0-9]+)*$", "Only lowercase letters, numbers and dashes"]}
+              - {label: "Photo title", name: "title", widget: "string"}
+              - {label: "Preview picture (shown on the site: use a smaller copy)", name: "preview", widget: "image"}
+              - {label: "Accessibility description", name: "alt", widget: "string"}
+              - {label: "Full-size file in private storage (shop/ then the file name)", name: "file", widget: "string", pattern: ["^shop/[A-Za-z0-9][A-Za-z0-9._ -]*$", "Starts with shop/"]}
+              - {label: "Download price in cents (2500 = $25.00)", name: "price", widget: "number", value_type: "int", min: 100}
+              - {label: "Can be ordered as a print", name: "prints", widget: "boolean", default: true}
+          - {label: "Print shipping in cents (800 = $8.00)", name: "printShipping", widget: "number", value_type: "int", min: 0}
+          - label: "Print sizes"
+            name: "printSizes"
+            widget: "list"
+            summary: "{{fields.label}}"
+            fields:
+              - {label: "Short name", name: "id", widget: "string", pattern: ["^[a-z0-9]+(-[a-z0-9]+)*$", "Only lowercase letters, numbers and dashes"]}
+              - {label: "Shown as", name: "label", widget: "string"}
+              - {label: "Price in cents (3500 = $35.00)", name: "price", widget: "number", value_type: "int", min: 100}
+              - {label: "Printful product number (set up by your developer)", name: "printfulVariant", widget: "number", value_type: "int", required: false}

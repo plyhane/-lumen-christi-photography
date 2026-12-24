@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f0e7">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Your order | Lumen Christi Photography</title>
+<link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
+<style>
+:root{--cream:#f4f0e7;--paper:#fbf9f4;--olive:#656d4c;--deep:#30372c;--line:#ded8ca}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--deep);font-family:Georgia,'Times New Roman',serif}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;padding:24px 7vw;background:var(--deep);color:var(--cream)}
+.brand{display:flex;background:var(--cream);padding:8px 12px;border-radius:4px}.brand img{display:block;width:clamp(165px,26vw,340px);height:auto}
+nav{display:flex;flex-wrap:wrap;gap:14px 25px}nav a{font:12px Arial,sans-serif;letter-spacing:.15em;text-transform:uppercase;text-decoration:none;color:inherit}nav a[aria-current]{text-decoration:underline;text-underline-offset:6px}
+main{min-height:72vh;padding:60px 7vw}
+h1{font-weight:normal;font-size:clamp(38px,6vw,60px);margin:0 0 14px}
+.lead{font-size:18px;line-height:1.7;color:#625e53;max-width:680px;margin:0 0 30px}
+.notice{background:var(--cream);border:1px solid var(--line);padding:14px 18px;font:15px/1.5 Arial,sans-serif;margin:0 0 30px;max-width:680px}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:34px 24px;list-style:none;margin:0;padding:0}
+.items img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#e4dfd3;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+.items h2{font-weight:normal;font-size:26px;margin:14px 0 12px}
+.buy{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:block;font:12px Arial,sans-serif;letter-spacing:.12em;text-transform:uppercase;margin:0 0 6px}
+select{padding:11px;font:15px Arial,sans-serif;border:1px solid #8d897c;border-radius:3px;background:white;color:var(--deep);max-width:100%}
+.button{display:inline-block;padding:13px 18px;background:var(--olive);color:white;border:1px solid var(--olive);border-radius:3px;cursor:pointer;font:12px Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.button.quiet{background:transparent;color:var(--deep)}.button:disabled{opacity:.6;cursor:wait}
+.error{color:#9b1c1c;font:15px/1.5 Arial,sans-serif;margin:10px 0 0}.error:empty{display:none}
+.card{max-width:560px;margin:0 auto;text-align:center}.card .button{margin-top:10px}.small{font:14px/1.6 Arial,sans-serif;color:#625e53;margin-top:40px;max-width:680px}
+:focus-visible{outline:3px solid #b5791f;outline-offset:2px}
+footer{background:#252b23;color:#c9c6b9;padding:24px 7vw;display:flex;justify-content:space-between;gap:18px;font:12px Arial,sans-serif;letter-spacing:.13em;text-transform:uppercase}
+.skip{position:absolute;left:8px;top:-60px;z-index:20;background:#fff;color:var(--deep);padding:10px 14px;font:14px Arial,sans-serif}.skip:focus{top:8px}
+@media(max-width:600px){header{padding:20px 5vw}main{padding:36px 5vw}footer{flex-direction:column}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><a class="brand" href="index.html" aria-label="Lumen Christi Photography home"><img src="images/lumen-christi-photography-logo.webp" alt="Lumen Christi Photography"></a><nav><a href="index.html#about">About</a><a href="shop.html">Shop</a><a href="bookings.html">Bookings</a><a href="galleries.html">Client Galleries</a></nav></header>
+<main id="main" tabindex="-1"><div class="card">
+<h1 id="title">Your order</h1>
+<p class="lead" id="status" role="status">Checking your order…</p>
+<noscript><p class="notice">Please turn on JavaScript to see your order.</p></noscript>
+<button class="button" id="download" type="button" hidden>Download your photo</button>
+<p class="error" id="error" role="alert"></p>
+<p class="small" id="keep" hidden>Bookmark this page now to download again later. The link is private to you: do not share it. If you lose it, contact Lumen Christi Photography with your Stripe receipt.</p>
+</div></main>
+<footer><span>© <span id="year"></span> Lumen Christi Photography</span><span>Skiatook, Oklahoma · Finding beauty in the light around us</span></footer>
+<script>
+const $=id=>document.getElementById(id);
+$('year').textContent=new Date().getFullYear();
+const order=new URLSearchParams(location.search).get('order')||'';
+const day=iso=>new Date(iso).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+async function ask(options){
+  const res=await fetch('/api/shop/order'+(options?'':'?order='+encodeURIComponent(order)),options).catch(()=>null);
+  if(!res)throw new Error('We could not reach the server. Check your connection and try again.');
+  const data=await res.json().catch(()=>null);
+  if(!res.ok||!data)throw new Error(data?.error||'Something went wrong. Please try again.');
+  return data;
+}
+function showDownload(d){
+  $('title').textContent='Thank you';
+  $('status').textContent=d.left?'Your photo "'+d.title+'" is ready. You can download it '+d.left+(d.left===1?' more time':' more times')+', until '+day(d.expiresAt)+'.':'This photo has been downloaded the most times allowed.';
+  $('download').hidden=!d.left;$('keep').hidden=false;
+}
+$('download').addEventListener('click',async()=>{
+  const b=$('download');b.disabled=true;$('error').textContent='';
+  try{
+    const d=await ask({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order})});
+    showDownload(d);location.assign(d.url);
+  }catch(e){$('error').textContent=e.message;}
+  finally{b.disabled=false;}
+});
+ask().then(d=>{
+  if(d.kind==='download')return showDownload(d);
+  $('title').textContent='Thank you';
+  $('status').textContent='Your print order for "'+d.title+'" is in. The photographer checks every order before it is printed, then it is posted to the address you gave. Stripe has emailed you a receipt.';
+}).catch(e=>{$('title').textContent='Your order';$('status').textContent='';$('error').textContent=e.message;});
+</script>
+</body>
+</html>
