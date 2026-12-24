@@ -6,6 +6,7 @@
 // 2. The portfolio photos are written into the homepage, so search engines see them without running scripts.
 // 3. sitemap.xml lists the pages and the portfolio photos.
 // 4. GOOGLE_SITE_VERIFICATION, if set, adds Google Search Console's ownership tag to the homepage.
+// 5. Once the site has its own main address, the old netlify.app address forwards to it.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -56,6 +57,12 @@ export function verificationTag(env = process.env) {
   return `<meta name="google-site-verification" content="${token}">\n`;
 }
 
+// Netlify forwards between the bare domain and www by itself, but not from the netlify.app address.
+// Only that exact address is matched, so deploy previews (deploy-preview-N--…netlify.app) are not.
+export function forwardRule(origin) {
+  return origin === DEFAULT_ORIGIN ? '' : `# The old address forwards to the main one (added on publish by scripts/build-site.mjs).\n${DEFAULT_ORIGIN}/*  ${origin}/:splat  301!\n`;
+}
+
 export function build(dir, env = process.env) {
   const origin = siteOrigin(env);
   const galleries = JSON.parse(readFileSync(join(dir, 'content/galleries.json'), 'utf8'));
@@ -66,6 +73,10 @@ export function build(dir, env = process.env) {
     writeFileSync(join(dir, file), text);
   }
   writeFileSync(join(dir, 'sitemap.xml'), sitemap(origin, galleries));
+  // First in the file, so it wins over every other rule. Added once, however often this runs.
+  const redirects = readFileSync(join(dir, '_redirects'), 'utf8');
+  const rule = forwardRule(origin);
+  if (rule && !redirects.includes(rule)) writeFileSync(join(dir, '_redirects'), rule + redirects);
   return origin;
 }
 

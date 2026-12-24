@@ -31,7 +31,7 @@ Cloudflare keeps the domain's **DNS**: the address book that tells the internet 
    - Type **CNAME**, name `www`, target `lumenchristiphotography.netlify.app`.
    - For each one, click the orange cloud so it turns **grey ("DNS only")**, then **Save**. Netlify then handles the traffic and the padlock itself; with the orange cloud on, the padlock can fail.
 4. **The padlock (HTTPS).** Back in Netlify, **Domain management**, then **HTTPS**, then **Verify DNS configuration**. Netlify sets up the padlock by itself. This can take from a few minutes to a day.
-5. **Make it the main address.** Choose `lumenchristiphotography.com` or `www.lumenchristiphotography.com`: both work. (Netlify slightly prefers `www.` when the DNS is outside Netlify.) In **Domain management**, open **Options** next to the one you chose and choose **Set as primary domain**. Netlify then sends visitors from the other one (with or without `www.`) to it by itself. Netlify also sends the old `netlify.app` address there by itself.
+5. **Make it the main address.** Choose `lumenchristiphotography.com` or `www.lumenchristiphotography.com`: both work. (Netlify slightly prefers `www.` when the DNS is outside Netlify.) In **Domain management**, open **Options** next to the one you chose and choose **Set as primary domain**. Netlify then sends visitors from the other one (with or without `www.`) to it by itself. The old `netlify.app` address forwards there too, through a rule the site adds each time it publishes.
 6. **Republish.** **Deploys**, then **Trigger deploy**, then **Deploy site**. The pages now use the new address.
 7. **Let the upload page reach your photo storage.** In Cloudflare: **R2**, your bucket, **Settings**, **CORS policy**, **Edit**. Make the `AllowedOrigins` line list your main address and the old one, then **Save**:
    `"AllowedOrigins": ["https://lumenchristiphotography.com", "https://lumenchristiphotography.netlify.app"],`
@@ -47,5 +47,5 @@ Cloudflare's free **Email Routing** can forward mail sent to an address like `he
 
 - `netlify.toml` runs `scripts/build-site.mjs` before each publish. It replaces the site address in the pages, `robots.txt` and `sitemap.xml`, writes the portfolio photos into the homepage, and adds the Search Console tag when `GOOGLE_SITE_VERIFICATION` is set. It changes files in place: never commit its output.
 - The address comes from `SITE_URL` if set, else Netlify's `URL` (the primary domain), else the `netlify.app` address.
-- Once a custom domain is primary, Netlify itself answers the `netlify.app` address with a 301 to it, keeping the path and query (checked on 24 Dec 2026). No `_redirects` rule is needed. Deploy previews keep their own addresses.
+- Once that address is not the `netlify.app` one, the build also puts a rule first in `_redirects` that forwards `https://lumenchristiphotography.netlify.app/*` to it (301). Deploy previews have their own addresses and are not affected.
 - Business details (JSON-LD in `index.html`) hold only facts that are on the page. Add no services, prices, reviews or street address unless they are real and Patrick agrees.
