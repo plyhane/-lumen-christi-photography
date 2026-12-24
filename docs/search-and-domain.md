@@ -39,9 +39,18 @@ Cloudflare keeps the domain's **DNS**: the address book that tells the internet 
 8. **Tell Google.** In Search Console: **Add property**, then the **Domain** box on the left, then type the domain without `https://`. Google shows a line that starts with `google-site-verification=`. In Cloudflare: your domain, **DNS**, **Records**, **Add record**, type **TXT**, name `@`, content that line, **Save**. Back in Search Console press **Verify**, then submit `sitemap.xml` again, as in step A8.
 9. You and your clients will need to sign in again once, on the new address.
 
-## C. Business email
+## C. Business email (Zoho Mail)
 
-Cloudflare's free **Email Routing** can forward mail sent to an address like `hello@yourdomain.com` to the inbox you already use: your domain, then **Email**, then **Email Routing**, then follow the steps. To *send* from that address as well, you need an email company such as Google Workspace or Zoho Mail. They give you a few records to add in Cloudflare under **DNS**, then **Records**. No code changes either way.
+Your email, `patrick@lumenchristiphotography.com`, runs on **Zoho Mail Free**: you read and send it in Zoho's website or app. Zoho gives you a few records to add in Cloudflare (your domain, then **DNS**, then **Records**, then **Add record**). Copy each one exactly as Zoho shows it:
+
+1. **TXT** (proves the domain is yours). Add it, then press **Verify** in Zoho.
+2. **MX**, usually three of them (where mail for the domain is delivered). Keep the priority numbers Zoho gives.
+3. **TXT** for **SPF**, starting `v=spf1` (says Zoho may send your mail). Keep only one `v=spf1` record; if one is already there, add Zoho's part to it rather than adding a second.
+4. **TXT** for **DKIM** (a signature that keeps your mail out of spam folders).
+
+Then send a test email to `patrick@lumenchristiphotography.com` from another account, and one back from Zoho.
+
+Do **not** turn on Cloudflare **Email Routing**: it replaces the MX records, and Zoho stops receiving your mail. No code changes either way.
 
 ## For developers
 
