@@ -29,7 +29,7 @@ The website refuses a live key anywhere except the live site, as a second safety
 
 ### 3. Stripe tells the website about each payment
 1. In Stripe (test mode off): **Developers**, then **Webhooks**, then **Add endpoint**.
-2. Endpoint URL: `https://lumenchristiphotography.netlify.app/api/shop/stripe-webhook` (or your own domain later).
+2. Endpoint URL: `https://lumenchristiphotography.com/api/shop/stripe-webhook`. Use your **main** address exactly (with `www.` if that is your main one). Stripe does not follow Netlify's forwarding from other addresses, so any other address would lose the payment messages.
 3. Press **Select events** and tick `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Press **Add endpoint**.
 4. Under **Signing secret**, press **Reveal** and copy it. It starts with `whsec_`.
 5. In Netlify, add a variable as in step 2.3: key `STRIPE_WEBHOOK_SECRET`, **Contains secret values** ticked, the value you just copied.
