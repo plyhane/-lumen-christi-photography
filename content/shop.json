@@ -3,7 +3,7 @@
   "downloadDays": 7,
   "downloadTimes": 5,
   "printSizes": [
-    { "id": "8x10", "label": "8 × 10 in print", "inches": [8, 10], "printfulVariant": null },
+    { "id": "8x10", "label": "8 × 10 in print", "inches": [8, 10], "printfulVariant": 4463 },
     { "id": "11x14", "label": "11 × 14 in print", "inches": [11, 14], "printfulVariant": null },
     { "id": "16x20", "label": "16 × 20 in print", "inches": [16, 20], "printfulVariant": null }
   ]
