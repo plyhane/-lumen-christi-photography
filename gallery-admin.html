@@ -375,7 +375,7 @@ async function put(upload, data) {
   for (let attempt = 1; ; attempt++) {
     const res = await fetch(upload.url, { method: 'PUT', headers: upload.headers, body: data }).catch(() => null);
     if (res?.ok) return;
-    if (attempt === 3) throw new Error('The upload did not finish. Check your connection and try again.');
+    if (attempt === 3) throw new Error('The upload did not finish. Check your connection and try again. If it keeps failing, your photo storage may need one more setting (see the shop guide, step 6).');
     await new Promise((r) => setTimeout(r, 2000 * attempt));
   }
 }

@@ -4,9 +4,9 @@
 - **Prints**: the buyer picks a size and pays, with shipping, on Stripe's page. A **draft** order then appears in Printful. Nothing is printed, and Printful charges you nothing, until you press **Confirm** there.
 - **Prints from client galleries**: a signed-in client opens a photo, presses **Order a print**, picks a size and pays. It reaches Printful as a draft in the same way.
 
-Prices come only from your price list, never from the buyer's browser. Stripe takes 2.9% + 30¢ per sale in the US. Printful charges its own print and postage cost when you confirm an order.
+Prices come only from what you set on your upload page, never from the buyer's browser. Stripe takes 2.9% + 30¢ per sale in the US. Printful charges its own print and postage cost when you confirm an order.
 
-Until the shop is switched on (step 7), the shop shows sample photos and nothing can be bought.
+Until you open the shop (step 7), people can look at it, but cannot buy anything.
 
 ## Setting it up (once)
 
@@ -47,13 +47,38 @@ In Stripe: **Settings**, then **Customer emails**, then turn on **Successful pay
 4. In Netlify, add a variable as in step 2.3: key `PRINTFUL_API_TOKEN`, **Contains secret values** ticked, the token. One value for all deploy contexts is fine.
 
 Printful has no practice mode. A practice order from a preview arrives in Printful as a **draft**: delete it there, and never press **Confirm** on it.
-5. Tell Bob which print papers and sizes you want. Your developer links each size to its Printful product.
+5. Tell Bob which print papers and sizes you want. Your developer links each size to its Printful product. You choose the prices yourself (step 7).
 
-### 6. Your full-size photos for sale
-In Cloudflare: **R2**, your bucket, **Objects**, then **Upload**. Put each full-size file in a folder named `shop`. The file name must match the shop list, for example `shop/evening-light.jpg`.
+### 6. One more storage setting
+The Shop part of your upload page needs one more storage setting: it sends photos so they can never replace another file, and it reads a client-gallery photo to make the small preview. Gallery uploads keep working either way. In Cloudflare: **R2**, your bucket, **Settings**, **CORS policy**, **Edit**. Replace the whole policy with this, then **Save**:
+```json
+[
+  {
+    "AllowedOrigins": ["https://lumenchristiphotography.com", "https://lumenchristiphotography.netlify.app"],
+    "AllowedMethods": ["PUT", "GET"],
+    "AllowedHeaders": ["content-type", "if-none-match"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+This still lets only your own website use the storage, and every file still needs a short private link from the website.
 
-### 7. Your shop list and prices
-In the photo manager (`/admin/`), open **Shop**. Add your photos, prices and print sizes. Prices are in cents: `2500` is $25.00. Use a smaller copy for the preview picture, because everyone can see it. When everything is ready, tick **Shop is open** and press **Publish**.
+### 7. Choose what to sell, and the prices
+Everything is on your upload page, `https://lumenchristiphotography.com/gallery-admin.html`, under **Shop**. Sign in with your upload password, as for galleries.
+
+- **A photo from your computer**: under **Sell a photo from your computer**, choose the file and press **Continue**.
+- **A photo from a client gallery**: under **Sell a photo from a client gallery**, choose the gallery, press **Show its photos**, then **Sell this photo** under the one you want. The page asks you to confirm. If a person is in the photo, you need their written permission (a model release) before you sell it.
+
+Then type a **title** and a short **description** (read aloud to people who cannot see the photo). Tick **Sell as a download** and type its price, and tick each **print size** you want with its price. Prices are in dollars, like `25.00`, between $1 and $5,000. Sizes the photo is too small to print sharply cannot be ticked. Press **Save**.
+
+The page makes the small preview for the shop by itself. Only that preview is public. The full photo goes only to someone who paid, through a private link.
+
+- **Change a photo or its prices**: press **Edit** next to it. When a price changes, the page shows the old and the new price and asks you to confirm.
+- **Stop selling**: the photo leaves the shop at once. Buyers who already paid can still download it, so the full file is kept for 44 days and then deleted by itself.
+- **Prints for client galleries**: under **Prints that clients can order from their gallery**, tick the sizes clients may order and their prices, and type the shipping per order.
+- **Open the shop**: press **Open the shop** when everything is ready. Until then, people can look at the shop, but cannot buy. **Close the shop** stops all sales, including prints from client galleries.
+
+Every change is saved with the time, the old and the new values, so your developer can undo a mistake.
 
 ## When an order comes in
 - **Download**: nothing to do. Stripe emails you about the sale.
@@ -62,7 +87,12 @@ In the photo manager (`/admin/`), open **Shop**. Add your photos, prices and pri
 A buyer who has lost their download page can send you their Stripe receipt; your developer can find the order.
 
 ## For developers
-- Functions: `shop-checkout` (`/api/shop/checkout`), `gallery-print` (`/api/gallery/print`), `shop-order` (`/api/shop/order`: GET shows the order, POST counts a download and gives a 10-minute link), `stripe-webhook` (`/api/shop/stripe-webhook`). Shared code in `netlify/lib/shop.mjs`, `stripe.mjs`, `printful.mjs` and `checkout.mjs`.
+- **What is for sale** lives in private R2 `_private/shop/catalog.json` ({version, open, printShipping, galleryPrints, items[], retired[]}), checked by `checkCatalog` (`netlify/lib/catalog.mjs`) on every read and save. `saveCatalog` writes only against the ETag it read (`writeIf`) and keeps the whole before/after in `_private/shop/history/<version>-<time>.json`. To undo a mistake, copy an older `before` back as `catalog.json`.
+- **Developer settings** stay in `content/shop.json`: download days and times, and `printSizes` (id, label, `inches` [short, long], `printfulVariant`). A size is sold only with a Printful number; a photo gets a size only at 150 pixels per inch or more.
+- **Owner actions** are in `netlify/lib/shop-admin.mjs`, called from `admin.mjs` after the owner session, `x-csrf` and same-origin checks: `GET shop`, `GET shop-photos?gallery=`, `POST shop-upload`, `shop-from-gallery` (separately checked gallery code + `safeName(photo)` + exact key, then an R2 CopyObject), `shop-preview`, `shop-add`, `shop-update`, `shop-settings`, `shop-remove`, `shop-open`. Ids are 12 random characters from the server. Upload links carry `if-none-match: *`, so they cannot replace a file. `shop-add` reads the first bytes (`images.mjs`): the original's type must match its name, and the preview must be a JPEG of 2000 px or less, 1 MB or less, with no APP1/APP13 (Exif, XMP, IPTC). A price change without a matching `confirmPrices` gets a 409 listing old and new.
+- **Public**: `GET /api/shop/catalog` (allowed fields only, never file keys or the source), and `GET /api/shop/preview/:id` (302 to a 10-minute signed link, `no-store`, catalog ids only; a link already given out works up to 10 minutes after Stop selling). Checkout, gallery prints, the order page and the webhook are as before, but take prices from one reading of the catalog.
+- **Tidying** runs on each save: originals of photos off sale are deleted after `KEEP_DAYS` (44: up to 30 download days plus late payments), and uploads never added after a day. Nothing in the catalog is touched.
+- Functions: `shop-checkout` (`/api/shop/checkout`), `gallery-print` (`/api/gallery/print`), `shop-order` (`/api/shop/order`: GET shows the order, POST counts a download and gives a 10-minute link), `stripe-webhook` (`/api/shop/stripe-webhook`), `shop-catalog`, `shop-preview`.
 - Stripe is called without a package, with `Stripe-Version: 2024-06-20`. The webhook reads the session back from Stripe instead of trusting the event body.
 - Storage: `_private/shop-downloads/<id>` counts downloads; `_private/orders/<id>` makes sure each print goes to Printful once. `<id>` is a SHA-256 of the Stripe checkout id, and neither holds names or addresses (Stripe keeps those).
 - Printful file links are signed R2 links that last 7 days, the longest R2 allows.
