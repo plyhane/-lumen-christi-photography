@@ -207,13 +207,14 @@ function view(index){
   $('print-error').textContent='';
 }
 
-// Prints: sizes and prices come from the shop's price list. The server checks both again.
-fetch('/content/shop.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(shop=>{
-  const sizes=(shop?.printSizes||[]).filter(s=>Number.isInteger(s.printfulVariant)||!shop.open);
+// Prints: the sizes and prices the photographer offers for client galleries. The server checks both again.
+// Shown only while ordering is open.
+fetch('/api/shop/catalog',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(shop=>{
+  const sizes=shop?.open?shop.galleryPrints:[];
   if(!sizes.length)return;
   const money=c=>'$'+(c/100).toFixed(2).replace(/\.00$/,'');
-  $('print-size').replaceChildren(...sizes.map(s=>make('option',{value:s.id,textContent:s.label+' · '+money(s.price)+(shop.open?'':' (sample price)')})));
-  if(shop.printShipping)$('print-note').textContent+=' Shipping: '+money(shop.printShipping)+'.';
+  $('print-size').replaceChildren(...sizes.map(s=>make('option',{value:s.id,textContent:s.label+' · '+money(s.price)})));
+  $('print-note').textContent+=' Shipping: '+money(shop.printShipping)+'.';
   $('print-open').hidden=false;
 }).catch(()=>{});
 $('print-open').addEventListener('click',()=>{$('print').hidden=!$('print').hidden;if(!$('print').hidden)$('print-size').focus();});

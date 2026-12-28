@@ -43,7 +43,8 @@ footer{background:#252b23;color:#c9c6b9;padding:24px 7vw;display:flex;justify-co
 <main id="main" tabindex="-1">
 <h1>Shop</h1>
 <p class="lead">Take a photograph home: as a full-size digital download, or as a print posted to your door.</p>
-<p class="notice" id="notice" hidden>These are sample photos and sample prices. The shop is not open yet.</p>
+<p class="notice" id="notice" hidden>The shop is not open yet. Photos and prices shown here may still change.</p>
+<p id="empty" hidden>New photographs are coming soon.</p>
 <noscript><p class="notice">Please turn on JavaScript to see the shop.</p></noscript>
 <p class="error" id="load-error" role="alert"></p>
 <ul class="items" id="items"></ul>
@@ -55,7 +56,6 @@ const $=id=>document.getElementById(id);
 $('year').textContent=new Date().getFullYear();
 const money=c=>'$'+(c/100).toFixed(2).replace(/\.00$/,'');
 function make(tag,props){return Object.assign(document.createElement(tag),props);}
-const sized=(path,w)=>'/.netlify/images?url='+encodeURIComponent('/'+String(path).replace(/^\//,''))+'&w='+w;
 
 // Prices shown here are for reading only: the server takes them from the same list and Stripe charges that.
 async function buy(button,error,order){
@@ -69,21 +69,23 @@ async function buy(button,error,order){
   }catch(e){error.textContent=e.message;button.disabled=false;button.focus();}
 }
 
-function card(item,shop){
+function card(item){
   const li=make('li');
-  const img=make('img',{src:sized(item.preview,800),alt:item.alt||item.title,loading:'lazy',draggable:false});
-  img.onerror=()=>{img.onerror=null;img.src=item.preview;};
+  // The preview comes through our own address, which hands out a short link to it.
+  const img=make('img',{src:'/api/shop/preview/'+encodeURIComponent(item.id),alt:item.alt||item.title,loading:'lazy',draggable:false});
   const error=make('p',{className:'error'});error.setAttribute('role','alert');
-  const download=make('button',{type:'button',className:'button',textContent:'Download '+money(item.price)});
-  // Accessible names start with the words on the button, so voice control can use them.
-  download.setAttribute('aria-label','Download '+money(item.price)+': '+item.title+', digital download');
-  download.addEventListener('click',()=>buy(download,error,{item:item.id,kind:'download'}));
-  const buyRow=make('div',{className:'buy'});buyRow.append(download);
-  const sizes=shop.printSizes.filter(s=>Number.isInteger(s.printfulVariant)||!shop.open);
-  if(item.prints&&sizes.length){
+  const buyRow=make('div',{className:'buy'});
+  if(item.download!==null){
+    const download=make('button',{type:'button',className:'button',textContent:'Download '+money(item.download)});
+    // Accessible names start with the words on the button, so voice control can use them.
+    download.setAttribute('aria-label','Download '+money(item.download)+': '+item.title+', digital download');
+    download.addEventListener('click',()=>buy(download,error,{item:item.id,kind:'download'}));
+    buyRow.append(download);
+  }
+  if(item.prints.length){
     const id='size-'+item.id, wrap=make('div');
     const select=make('select',{id});
-    for(const s of sizes)select.append(make('option',{value:s.id,textContent:s.label+' · '+money(s.price)}));
+    for(const s of item.prints)select.append(make('option',{value:s.id,textContent:s.label+' · '+money(s.price)}));
     const label=make('label',{textContent:'Print size',htmlFor:id});
     const print=make('button',{type:'button',className:'button quiet',textContent:'Order print'});
     print.setAttribute('aria-label','Order print: '+item.title);
@@ -94,10 +96,11 @@ function card(item,shop){
   return li;
 }
 
-fetch('/content/shop.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json();}).then(shop=>{
-  $('notice').hidden=shop.open;
-  $('items').replaceChildren(...shop.items.map(i=>card(i,shop)));
-  if(shop.printShipping)$('items').after(make('p',{className:'small',textContent:'Prints: '+money(shop.printShipping)+' shipping per order.'}));
+fetch('/api/shop/catalog',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json();}).then(shop=>{
+  $('notice').hidden=shop.open||!shop.items.length;
+  $('empty').hidden=shop.items.length>0;
+  $('items').replaceChildren(...shop.items.map(card));
+  if(shop.items.some(i=>i.prints.length))$('items').after(make('p',{className:'small',textContent:'Prints: '+money(shop.printShipping)+' shipping per order.'}));
 }).catch(()=>{$('load-error').textContent='The shop could not load. Please reload the page.';});
 </script>
 </body>

@@ -1,5 +1,5 @@
 import { body, fail, handle, json } from '../lib/http.mjs';
-import { catalog, downloadName, isOrderFile, isSessionId, orderId } from '../lib/shop.mjs';
+import { downloadName, isOrderFile, isSessionId, orderId, settings } from '../lib/shop.mjs';
 import { downloadUrl, list, readTagged, writeIf } from '../lib/store.mjs';
 import { getSession } from '../lib/stripe.mjs';
 
@@ -16,7 +16,7 @@ async function paidOrder(context, id) {
 }
 
 export default handle('*', async (req, context) => {
-  const data = catalog();
+  const data = settings();
   const id = req.method === 'GET' ? new URL(req.url).searchParams.get('order') : (await body(req)).order;
   const session = await paidOrder(context, id);
   if (!session) return fail(404, NOT_FOUND);

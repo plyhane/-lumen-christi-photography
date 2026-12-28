@@ -2,6 +2,9 @@
 //   galleries/<code>/meta.json, photos/<name>, thumbs/<name>.jpg, zip/<name>.zip
 //   _private/sessions/..., _private/throttle/...  (sign-ins and wrong-guess counters)
 //   _private/reviews/<code>/<1 to 5>  (client reviews, kept when the gallery is deleted)
+//   shop/<id>.<ext>  (full-size photos for sale: only ever handed out for a paid order)
+//   shop-previews/<id>.jpg  (small public preview, made in the owner's browser without camera data)
+//   _private/shop/catalog.json, history/..., pending/<id>.json  (what is for sale, every change to it)
 import { presign } from './sigv4.mjs';
 import { env, SafeError } from './http.mjs';
 
@@ -39,8 +42,9 @@ async function call(method, key, { body, headers, query, expected = [] } = {}) {
 }
 
 // One exact key, one method, one type and one size. R2 refuses anything else.
-export const uploadUrl = (key, type, size) =>
-  sign('PUT', key, { headers: { 'content-type': type, 'content-length': size }, expires: 900 });
+// once: R2 refuses the upload if the key already exists, so a link can never replace a file.
+export const uploadUrl = (key, type, size, { once = false } = {}) =>
+  sign('PUT', key, { headers: { 'content-type': type, 'content-length': size, ...(once && { 'if-none-match': '*' }) }, expires: 900 });
 
 export const LINK_SECONDS = 600;
 
@@ -80,6 +84,19 @@ export async function writeIf(key, value, etag) {
 }
 
 export const remove = (key) => call('DELETE', key);
+
+// Copies inside the bucket, so a gallery photo is not uploaded twice. https://developers.cloudflare.com/r2/api/s3/api/
+export async function copy(from, to) {
+  const source = `/${env('R2_BUCKET')}/${from.split('/').map(encodeURIComponent).join('/')}`;
+  const res = await call('PUT', to, { headers: { 'x-amz-copy-source': source } });
+  if (res.status === 404) throw new SafeError('storage copy source missing');
+}
+
+// The first bytes of a file (enough to read its type and size in pixels), or null if it does not exist.
+export async function readStart(key, bytes = 512 * 1024) {
+  const res = await call('GET', key, { headers: { range: `bytes=0-${bytes - 1}` }, expected: [416] });
+  return res.status === 404 || res.status === 416 ? null : new Uint8Array(await res.arrayBuffer());
+}
 
 const unescapeXml = (s) =>
   s.replace(/&(amp|lt|gt|quot|apos|#(\d+)|#x([0-9a-f]+));/gi, (_, name, dec, hex) =>

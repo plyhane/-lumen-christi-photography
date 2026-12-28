@@ -16,6 +16,7 @@ button{margin:12px 8px 0 0;padding:10px 18px;font:inherit;border:1px solid var(-
 button.plain{background:transparent;color:var(--deep)}button:disabled{opacity:.5;cursor:default}
 ul{list-style:none;padding:0}li{padding:12px 16px;margin-bottom:10px;overflow-wrap:anywhere}
 .review{white-space:pre-wrap}
+fieldset fieldset{background:#fff}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.grid li{padding:8px;margin:0}.grid img,.shop-item img,#shop-edit img{display:block;max-width:100%;height:auto}.shop-item img{max-width:160px}.size{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:6px 0}.size label{display:inline;margin:0}.size input[type=text]{width:8em}.note{color:#5a5a4a;font-size:14px}
 #message{position:sticky;bottom:0;padding:12px;background:#fff;border:1px solid var(--olive);border-radius:6px}#message:empty{display:none}
 </style>
 </head>
@@ -48,6 +49,40 @@ ul{list-style:none;padding:0}li{padding:12px 16px;margin-bottom:10px;overflow-wr
   </form>
   <h2>Your galleries</h2>
   <ul id="list"></ul>
+  <h2 id="shop-heading">Shop</h2>
+  <p>Choose which photos are for sale, as a download, as prints, or both. The shop shows only a small preview; the full photo goes only to someone who paid.</p>
+  <p id="shop-state"></p><button type="button" id="shop-toggle" hidden></button>
+  <form id="shop-new">
+    <fieldset><legend>Sell a photo from your computer</legend>
+      <label for="shop-file">Photo (JPEG, PNG or WebP, up to 50 MB)</label><input type="file" id="shop-file" accept="image/jpeg,image/png,image/webp">
+      <button>Continue</button>
+    </fieldset>
+  </form>
+  <form id="shop-pick">
+    <fieldset><legend>Sell a photo from a client gallery</legend>
+      <label for="shop-gallery">Gallery</label><select id="shop-gallery"></select>
+      <button>Show its photos</button>
+      <ul class="grid" id="shop-photos"></ul>
+    </fieldset>
+  </form>
+  <form id="shop-edit" hidden>
+    <fieldset><legend id="shop-edit-legend">Photo details</legend>
+      <img id="shop-edit-img" alt="">
+      <label for="shop-title">Title (shown in the shop)</label><input type="text" id="shop-title" required maxlength="80">
+      <label for="shop-alt">Short description, for people who cannot see the photo</label><input type="text" id="shop-alt" maxlength="200">
+      <div class="size"><input type="checkbox" id="shop-dl"><label for="shop-dl">Sell as a download</label><label for="shop-dl-price">Price in dollars</label><input type="text" id="shop-dl-price" inputmode="decimal" placeholder="25.00"></div>
+      <div id="shop-sizes"></div>
+      <button id="shop-save">Save</button><button type="button" class="plain" id="shop-cancel">Cancel</button>
+    </fieldset>
+  </form>
+  <ul id="shop-list"></ul>
+  <form id="shop-settings">
+    <fieldset><legend>Prints that clients can order from their gallery</legend>
+      <div id="gallery-sizes"></div>
+      <div class="size"><label for="shop-shipping">Shipping per print order, in dollars</label><input type="text" id="shop-shipping" inputmode="decimal"></div>
+      <button>Save print prices</button>
+    </fieldset>
+  </form>
   <h2>Client reviews</h2>
   <p>Only you can see these. They are not shown on the website, and they stay here when you delete a gallery.</p>
   <ul id="reviews"></ul>
@@ -79,7 +114,7 @@ async function api(method, path, data) {
   if (res.status === 401 && path !== 'login') signOut();
   if (!res.ok) {
     const fallback = res.status === 429 ? 'Too many tries. Wait a minute.' : res.status >= 500 ? 'The website is having trouble right now. Please wait a minute and try again.' : 'Something went wrong.';
-    throw Object.assign(new Error(out.error || fallback), { status: res.status });
+    throw Object.assign(new Error(out.error || fallback), { status: res.status, changes: out.changes });
   }
   return out;
 }
@@ -99,6 +134,7 @@ async function refresh(selected) {
   $('signin').hidden = true; $('app').hidden = false;
   $('gallery').replaceChildren(...galleries.map((g) => new Option(g.title + ' (' + g.gallery + ')', g.gallery)));
   if (selected) $('gallery').value = selected;
+  $('shop-gallery').replaceChildren(...galleries.map((g) => new Option(g.title + ' (' + g.gallery + ')', g.gallery)));
   $('list').replaceChildren(...galleries.map((g) => {
     const item = el('li', '');
     item.append(
@@ -194,6 +230,7 @@ $('signin').addEventListener('submit', (e) => { e.preventDefault(); run(async ()
   $('admin').value = ''; say('');
   await refresh();
   showReviews();
+  loadShop().catch((e) => say(e.message));
 }); });
 
 $('suggest').addEventListener('click', () => {
@@ -236,9 +273,203 @@ $('upload').addEventListener('submit', (e) => { e.preventDefault(); run(async ()
   say('Upload finished.');
 }); });
 
+// ---- Shop ----
+// What is for sale, and every price, is checked again by the server; these lists only help to choose.
+let shop = null; // { catalog, sizes, previews }
+let editing = null; // { mode: 'new' | 'gallery' | 'edit', id, file, preview, width, height }
+const money = (c) => '$' + (c / 100).toFixed(2);
+// "25", "25.5" or "25.50" -> 2550 cents; anything else -> NaN.
+const cents = (text) => /^\d{1,5}(\.\d{1,2})?$/.test(text.trim()) ? Math.round(parseFloat(text) * 100) : NaN;
+// Printful asks for at least 150 pixels per inch.
+const sharp = (size, w, h) => Math.min(w, h) >= 150 * size.inches[0] && Math.max(w, h) >= 150 * size.inches[1];
+
+async function loadShop() {
+  shop = await api('GET', 'shop');
+  const { catalog } = shop;
+  $('shop-state').textContent = catalog.open ? 'The shop is OPEN: people can buy.' : 'The shop is closed: people can look, but cannot buy yet.';
+  $('shop-toggle').textContent = catalog.open ? 'Close the shop' : 'Open the shop';
+  $('shop-toggle').hidden = false;
+  $('shop-list').replaceChildren(...(catalog.items.length ? catalog.items.map(shopItem) : [el('li', 'Nothing is for sale yet.')]));
+  // Client gallery prints: every size, with its price if offered.
+  $('gallery-sizes').replaceChildren(...shop.sizes.map((s) => sizeRow('gp-' + s.id, s, catalog.galleryPrints[s.id], true)));
+  $('shop-shipping').value = (catalog.printShipping / 100).toFixed(2);
+}
+
+function shopItem(item) {
+  const li = el('li', '');
+  li.className = 'shop-item';
+  const img = document.createElement('img');
+  img.src = shop.previews[item.id]; img.alt = item.alt || item.title;
+  const offers = [];
+  if (item.download !== null) offers.push('Download ' + money(item.download));
+  for (const [id, price] of Object.entries(item.prints)) offers.push((shop.sizes.find((s) => s.id === id)?.label ?? id) + ' ' + money(price));
+  li.append(img, el('strong', item.title), el('div', offers.join(' · ')),
+    el('button', 'Edit', () => openEditor({ mode: 'edit', id: item.id, width: item.width, height: item.height, src: shop.previews[item.id] }, item)),
+    el('button', 'Stop selling', () => run(async () => {
+      if (!window.confirm('Stop selling "' + item.title + '"? It leaves the shop now. Buyers who already paid still get their photo.')) return;
+      await api('POST', 'shop-remove', { id: item.id, version: shop.catalog.version });
+      await loadShop();
+      say('"' + item.title + '" is no longer for sale.');
+    })));
+  return li;
+}
+
+// One print size: a tick and a price. Sizes the photo is too small for are shown, but cannot be ticked.
+function sizeRow(prefix, size, price, enabled, why) {
+  const row = el('div', ''); row.className = 'size';
+  const tick = document.createElement('input'); tick.type = 'checkbox'; tick.id = prefix; tick.checked = price !== undefined; tick.disabled = !enabled;
+  const name = el('label', size.label); name.htmlFor = prefix;
+  const priceLabel = el('label', 'Price in dollars'); priceLabel.htmlFor = prefix + '-price';
+  const box = document.createElement('input'); box.type = 'text'; box.id = prefix + '-price'; box.inputMode = 'decimal'; box.disabled = !enabled;
+  box.value = price !== undefined ? (price / 100).toFixed(2) : '';
+  row.append(tick, name, priceLabel, box);
+  if (why) row.append(el('span', why));
+  if (!size.ready) row.append(el('span', '(your developer still links this size to Printful)'));
+  return row;
+}
+
+// Reads the ticked sizes and their prices from a list of rows; throws a plain message for a bad price.
+function readSizes(prefix) {
+  const prices = {};
+  for (const s of shop.sizes) {
+    const tick = $(prefix + s.id);
+    if (!tick || !tick.checked || tick.disabled) continue;
+    const value = cents($(prefix + s.id + '-price').value);
+    if (!(value >= 100)) throw new Error('Please type a price for the ' + s.label + ', like 35.00.');
+    prices[s.id] = value;
+  }
+  return prices;
+}
+
+function openEditor(state, item) {
+  editing = state;
+  $('shop-edit-legend').textContent = state.mode === 'edit' ? 'Change "' + item.title + '"' : 'New photo for the shop';
+  $('shop-edit-img').src = state.src; $('shop-edit-img').alt = '';
+  $('shop-title').value = item?.title ?? ''; $('shop-alt').value = item?.alt ?? '';
+  $('shop-dl').checked = item ? item.download !== null : true;
+  $('shop-dl-price').value = item?.download != null ? (item.download / 100).toFixed(2) : '';
+  $('shop-sizes').replaceChildren(...shop.sizes.map((s) => {
+    const ok = sharp(s, state.width, state.height);
+    return sizeRow('sz-' + s.id, s, item?.prints[s.id], ok, ok ? '' : '(this photo is too small to print this size sharply)');
+  }));
+  $('shop-edit').hidden = false; $('shop-title').focus();
+}
+function closeEditor() { editing = null; $('shop-edit').hidden = true; $('shop-edit').reset(); }
+
+// A small copy for the shop page: at most 1600 pixels, saved again as a JPEG, which leaves out the
+// camera's details (time, place, settings). The server checks that none are left.
+async function preview(blob) {
+  const image = await createImageBitmap(blob);
+  for (const [edge, quality] of [[1600, 0.85], [1200, 0.75], [900, 0.7]]) {
+    const scale = Math.min(1, edge / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(image.width * scale); canvas.height = Math.round(image.height * scale);
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    const small = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', quality));
+    if (small && small.size <= 1e6) return { small, width: image.width, height: image.height };
+  }
+  throw new Error('The preview picture could not be made. Please try another photo.');
+}
+
+async function put(upload, data) {
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(upload.url, { method: 'PUT', headers: upload.headers, body: data }).catch(() => null);
+    if (res?.ok) return;
+    if (attempt === 3) throw new Error('The upload did not finish. Check your connection and try again.');
+    await new Promise((r) => setTimeout(r, 2000 * attempt));
+  }
+}
+
+// Sends a change; if the server asks to confirm new prices, shows old and new, and sends it again once confirmed.
+async function withPriceCheck(path, data) {
+  try { return await api('POST', path, data); } catch (e) {
+    if (e.status !== 409 || !e.changes) throw e;
+    const lines = e.changes.map((c) => c.what + ': ' + c.old + ' -> ' + c.new).join('\n');
+    if (!window.confirm('Please check the price change:\n\n' + lines + '\n\nSave these prices?')) throw new Error('Nothing was changed.');
+    return api('POST', path, { ...data, confirmPrices: e.changes });
+  }
+}
+
+$('shop-new').addEventListener('submit', (e) => { e.preventDefault(); run(async () => {
+  const file = $('shop-file').files[0];
+  if (!file) return say('Choose a photo first.');
+  say('Preparing the photo...');
+  const { small, width, height } = await preview(file);
+  openEditor({ mode: 'new', file, small, width, height, src: URL.createObjectURL(small) });
+  say('');
+}); });
+
+$('shop-pick').addEventListener('submit', (e) => { e.preventDefault(); run(async () => {
+  const code = $('shop-gallery').value;
+  const { photos } = await api('GET', 'shop-photos?gallery=' + encodeURIComponent(code));
+  const title = $('shop-gallery').selectedOptions[0]?.textContent ?? code;
+  $('shop-photos').replaceChildren(...(photos.length ? photos.map((p) => {
+    const li = el('li', '');
+    const img = document.createElement('img'); img.src = p.thumb; img.alt = p.name; img.loading = 'lazy';
+    li.append(img, el('div', p.name), el('button', 'Sell this photo', () => run(async () => {
+      if (!window.confirm('Sell "' + p.name + '" from the client gallery ' + title + '?\n\nA small preview of it will be public in your shop. If a person is in this photo, you need their written permission (a model release) to sell it.')) return;
+      say('Copying the photo into the shop...');
+      const { id, source } = await api('POST', 'shop-from-gallery', { gallery: code, photo: p.name, confirmed: true });
+      const res = await fetch(source).catch(() => null);
+      if (!res?.ok) throw new Error('The photo could not be read for the preview. Your photo storage may need one more setting (see the shop guide, step 6).');
+      const { small, width, height } = await preview(await res.blob());
+      openEditor({ mode: 'gallery', id, small, width, height, src: URL.createObjectURL(small) }, { title: '', alt: '', download: null, prints: {} });
+      $('shop-dl').checked = true;
+      say('');
+    })));
+    return li;
+  }) : [el('li', 'This gallery has no photos.')]));
+}); });
+
+$('shop-edit').addEventListener('submit', (e) => { e.preventDefault(); run(async () => {
+  const download = $('shop-dl').checked ? cents($('shop-dl-price').value) : null;
+  if (download !== null && !(download >= 100)) return say('Please type a download price, like 25.00.');
+  const prints = readSizes('sz-');
+  const details = { title: $('shop-title').value, alt: $('shop-alt').value, download, prints, version: shop.catalog.version };
+  busy = true;
+  try {
+    if (editing.mode === 'edit') {
+      await withPriceCheck('shop-update', { id: editing.id, ...details });
+    } else {
+      let id = editing.id;
+      if (editing.mode === 'new') {
+        say('Uploading the photo. Keep this page open.');
+        const started = await api('POST', 'shop-upload', { type: editing.file.type, size: editing.file.size });
+        id = started.id;
+        await put(started.upload, editing.file);
+      }
+      say('Uploading the preview...');
+      const { upload } = await api('POST', 'shop-preview', { id, size: editing.small.size });
+      await put(upload, editing.small);
+      await api('POST', 'shop-add', { id, ...details });
+    }
+  } finally { busy = false; }
+  const saved = $('shop-title').value;
+  closeEditor(); $('shop-new').reset(); $('shop-photos').replaceChildren();
+  await loadShop();
+  say('Saved: "' + saved + '".' + (shop.catalog.open ? '' : ' The shop is still closed.'));
+}); });
+$('shop-cancel').addEventListener('click', closeEditor);
+
+$('shop-settings').addEventListener('submit', (e) => { e.preventDefault(); run(async () => {
+  const printShipping = cents($('shop-shipping').value);
+  if (!(printShipping >= 0)) return say('Please type the shipping in dollars, like 8.00.');
+  await withPriceCheck('shop-settings', { galleryPrints: readSizes('gp-'), printShipping, version: shop.catalog.version });
+  await loadShop();
+  say('Print prices for client galleries saved.');
+}); });
+
+$('shop-toggle').addEventListener('click', () => run(async () => {
+  const open = !shop.catalog.open;
+  if (!window.confirm(open ? 'Open the shop? People can then buy your photos and prints.' : 'Close the shop? People can no longer buy until you open it again.')) return;
+  await api('POST', 'shop-open', { open, version: shop.catalog.version });
+  await loadShop();
+  say(open ? 'The shop is open.' : 'The shop is closed.');
+}));
+
 $('signout').addEventListener('click', () => run(async () => { await api('POST', 'logout'); signOut(); }));
 // Already signed in from earlier? Show the list. Not signed in (401) is normal here; anything else is worth saying.
-refresh().then(showReviews).catch((e) => { if (e.status !== 401) say(e.message); });
+refresh().then(() => { showReviews(); return loadShop(); }).catch((e) => { if (e.status !== 401) say(e.message); });
 </script>
 </body>
 </html>
