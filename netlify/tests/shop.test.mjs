@@ -8,7 +8,7 @@ import { CATALOG, checkCatalog, EMPTY, KEEP_DAYS, publicCatalog, tidy } from '..
 import { imageInfo } from '../lib/images.mjs';
 import { orderId, settings } from '../lib/shop.mjs';
 import { form, secretKey, verifyEvent } from '../lib/stripe.mjs';
-import { writeJson } from '../lib/store.mjs';
+import { copy, writeJson } from '../lib/store.mjs';
 import admin from '../functions/admin.mjs';
 import checkout from '../functions/shop-checkout.mjs';
 import shopCatalog from '../functions/shop-catalog.mjs';
@@ -26,7 +26,7 @@ const PREVIEW = { deploy: { context: 'deploy-preview' } };
 const LIVE = { deploy: { context: 'production' } };
 
 const bucket = new Map();
-let tag = 0, sessions = new Map(), stripeCalls = [], printful = [], printfulFails = 0;
+let tag = 0, sessions = new Map(), stripeCalls = [], printful = [], printfulFails = 0, failPut = null;
 // Two photos for sale: A as a download and two print sizes, B as a download only.
 const A = 'aaaaaaaaaaaa', B = 'bbbbbbbbbbbb';
 const ITEMS = [
@@ -35,7 +35,7 @@ const ITEMS = [
 ];
 const seed = (extra = {}) => writeJson(CATALOG, { ...structuredClone(EMPTY), open: true, galleryPrints: { '8x10': 3000 }, items: structuredClone(ITEMS), ...extra });
 beforeEach(async () => {
-  bucket.clear(); sessions = new Map(); stripeCalls = []; printful = []; printfulFails = 0;
+  bucket.clear(); sessions = new Map(); stripeCalls = []; printful = []; printfulFails = 0; failPut = null;
   Object.assign(shop, structuredClone(sample));
   shop.printSizes[0].printfulVariant = 4463;
   shop.printSizes[1].printfulVariant = 4464;
@@ -66,9 +66,11 @@ globalThis.fetch = async (url, { method = 'GET', body, headers = {} } = {}) => {
   const key = decodeURIComponent(u.pathname.replace(/^\/bucket\/?/, ''));
   const found = bucket.get(key);
   if (method === 'PUT') {
+    if (failPut?.test(key)) return new Response('', { status: 500 });
     if (headers['if-none-match'] === '*' && found) return new Response('', { status: 412 });
     if (headers['if-match'] && headers['if-match'] !== found?.etag) return new Response('', { status: 412 });
     if (headers['x-amz-copy-source']) {
+      if (headers['cf-copy-destination-if-none-match'] === '*' && found) return new Response('', { status: 412 });
       const from = bucket.get(decodeURIComponent(headers['x-amz-copy-source'].replace(/^\/bucket\//, '')));
       if (!from) return new Response('', { status: 404 });
       bucket.set(key, { body: from.body, etag: `"${++tag}"` });
@@ -295,11 +297,14 @@ test('gallery prints: only a signed-in client, only their own photo, only offere
 
 // ---- The owner's shop actions on the upload page ----
 // A tiny JPEG header: JFIF, optionally Exif (camera data), then the frame with its size.
-function jpeg(width, height, { exif = false } = {}) {
+// exif: where an Exif block goes ('before' or 'after' the frame header, or 'scan': after the image data).
+function jpeg(width, height, { exif = false, trailing = [] } = {}) {
   const app0 = [0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 1, 1, 0, 0, 1, 0, 1, 0, 0];
-  const app1 = exif ? [0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00] : [];
+  const app1 = [0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00];
+  const at = (where) => (exif === where || (exif === true && where === 'before') ? app1 : []);
   const sof = [0xff, 0xc0, 0x00, 0x11, 0x08, height >> 8, height & 255, width >> 8, width & 255, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1];
-  return new Uint8Array([0xff, 0xd8, ...app0, ...app1, ...sof, 0xff, 0xda, 0x00, 0x02, 0, 0, 0xff, 0xd9]);
+  const scan = [0xff, 0xda, 0x00, 0x02, 0x12, 0xff, 0x00, 0x34, 0xff, 0xd0, 0x56]; // image data with a stuffed byte and a restart marker
+  return new Uint8Array([0xff, 0xd8, ...app0, ...at('before'), ...sof, ...at('after'), ...scan, ...at('scan'), 0xff, 0xd9, ...trailing]);
 }
 const png = (width, height) => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, ...[24, 16, 8, 0].map((b) => (width >>> b) & 255), ...[24, 16, 8, 0].map((b) => (height >>> b) & 255), 8, 2, 0, 0, 0]);
 
@@ -322,6 +327,14 @@ test('image headers: type, size and camera data are read from the first bytes', 
   assert.deepEqual(imageInfo(png(1200, 800)), { type: 'image/png', width: 1200, height: 800, metadata: false });
   assert.equal(imageInfo(new TextEncoder().encode('<svg onload=alert(1)>')), null);
   assert.equal(imageInfo(new Uint8Array([0xff, 0xd8, 0xff])), null);
+  // A whole preview is checked from start to end: camera data after the frame header or after the
+  // image data, or anything after the end, counts. Only the size is read from the start of an original.
+  const whole = { whole: true };
+  assert.equal(imageInfo(jpeg(10, 10), whole).metadata, false);
+  for (const where of ['before', 'after', 'scan']) assert.equal(imageInfo(jpeg(10, 10, { exif: where }), whole).metadata, true, where);
+  assert.equal(imageInfo(jpeg(10, 10, { trailing: [0x45, 0x78] }), whole).metadata, true, 'bytes after the end');
+  assert.equal(imageInfo(jpeg(10, 10).subarray(0, 40), whole), null, 'a cut-off preview');
+  assert.deepEqual(imageInfo(jpeg(4000, 3000).subarray(0, 40)), { type: 'image/jpeg', width: 4000, height: 3000, metadata: false }, 'the start of an original');
 });
 
 test('every shop action needs the owner, the page token and our own website', async () => {
@@ -380,6 +393,9 @@ test('a preview with camera data, the wrong type, or a renamed file is refused',
   const exif = await start('image/jpeg', jpeg(2000, 2000));
   await withPreview(exif, jpeg(800, 800, { exif: true }));
   assert.equal(await add(exif), 400, 'camera data in the preview');
+  const late = await start('image/jpeg', jpeg(2000, 2000));
+  await withPreview(late, jpeg(800, 800, { exif: 'after' }));
+  assert.equal(await add(late), 400, 'camera data after the frame header');
   const renamed = await start('image/jpeg', png(2000, 2000));
   await withPreview(renamed, jpeg(800, 800));
   assert.equal(await add(renamed), 400, 'a PNG sent as a JPEG');
@@ -446,6 +462,30 @@ test('two saves from the same starting point: only the first counts', async () =
   assert.equal(late.status, 409);
   assert.match((await late.json()).error, /another tab/);
   assert.equal(stored().open, false);
+  const history = [...bucket.keys()].filter((k) => k.startsWith('_private/shop/history/'));
+  assert.equal(history.length, 1, 'the refused save leaves no history entry');
+});
+
+test('a change whose history cannot be written is not made at all', async () => {
+  const auth = await ownerAuth();
+  const before = bucket.get(CATALOG).body;
+  failPut = /^_private\/shop\/history\//;
+  const res = await act('POST', 'shop-update', { id: A, title: 'Evening light', alt: 'Sunset', download: 3000, prints: { '8x10': 3500, '11x14': 5500 }, version: await current(), confirmPrices: [{ what: 'Download', old: '$25.00', new: '$30.00' }] }, auth);
+  assert.equal(res.status, 500);
+  assert.equal(bucket.get(CATALOG).body, before, 'the catalog is unchanged');
+  failPut = /^_private\/shop\/catalog\.json$/;
+  assert.equal((await act('POST', 'shop-open', { open: false, version: await current() }, auth)).status, 500);
+  assert.equal(bucket.get(CATALOG).body, before);
+  assert.equal([...bucket.keys()].filter((k) => k.startsWith('_private/shop/history/')).length, 0, 'the record of the failed save is taken back');
+});
+
+test('a copy never replaces a file that already exists', async () => {
+  bucket.set('galleries/abcdefgh2345/photos/new.jpg', { body: jpeg(10, 10), etag: '"n"' });
+  bucket.set(`shop/${A}.jpg`, { body: jpeg(4000, 3000), etag: '"a"' });
+  await assert.rejects(copy('galleries/abcdefgh2345/photos/new.jpg', `shop/${A}.jpg`), /target exists/);
+  assert.deepEqual(bucket.get(`shop/${A}.jpg`).body, jpeg(4000, 3000), 'the photo paid orders point to is untouched');
+  await copy('galleries/abcdefgh2345/photos/new.jpg', 'shop/cccccccccccc.jpg');
+  assert.deepEqual(bucket.get('shop/cccccccccccc.jpg').body, jpeg(10, 10));
 });
 
 test('stop selling: off the shop at once, but a paid order still gets its photo', async () => {

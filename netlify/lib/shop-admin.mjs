@@ -89,7 +89,7 @@ async function checkFiles(id, ext) {
   const original = imageInfo((await readStart(originalKey(id, ext))) ?? new Uint8Array());
   if (!original || EXT[original.type] !== ext) return { error: 'The photo did not upload completely, or is not a JPEG, PNG or WebP. Please try again.' };
   const stored = await exists(previewKey(id));
-  const preview = stored && stored.size <= MAX_PREVIEW ? imageInfo((await readStart(previewKey(id))) ?? new Uint8Array()) : null;
+  const preview = stored && stored.size <= MAX_PREVIEW ? imageInfo((await readStart(previewKey(id), MAX_PREVIEW)) ?? new Uint8Array(), { whole: true }) : null;
   if (!preview || preview.type !== 'image/jpeg' || preview.metadata || Math.max(preview.width, preview.height) > PREVIEW_EDGE) {
     return { error: 'The preview picture did not upload. Please try again.' };
   }

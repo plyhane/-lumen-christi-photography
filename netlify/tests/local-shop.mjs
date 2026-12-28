@@ -29,6 +29,7 @@ function r2(method, key, query, headers, body) {
     if (headers['if-none-match'] === '*' && found) return new Response('', { status: 412 });
     if (headers['if-match'] && headers['if-match'] !== found?.etag) return new Response('', { status: 412 });
     const source = headers['x-amz-copy-source'];
+    if (source && headers['cf-copy-destination-if-none-match'] === '*' && found) return new Response('', { status: 412 });
     const data = source ? bucket.get(decodeURIComponent(source.replace(/^\/bucket\//, '')))?.body : body;
     if (!data) return new Response('', { status: 404 });
     bucket.set(key, { body: Buffer.from(data), type: headers['content-type'] || 'application/octet-stream', etag: `"${++tag}"` });

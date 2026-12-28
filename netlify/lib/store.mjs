@@ -85,11 +85,14 @@ export async function writeIf(key, value, etag) {
 
 export const remove = (key) => call('DELETE', key);
 
-// Copies inside the bucket, so a gallery photo is not uploaded twice. https://developers.cloudflare.com/r2/api/s3/api/
+// Copies inside the bucket, so a gallery photo is not uploaded twice. R2 refuses the copy (412)
+// if the target already exists, so a copy can never replace a file paid orders point to.
+// https://developers.cloudflare.com/r2/api/s3/api/ and https://developers.cloudflare.com/r2/api/s3/extensions/
 export async function copy(from, to) {
   const source = `/${env('R2_BUCKET')}/${from.split('/').map(encodeURIComponent).join('/')}`;
-  const res = await call('PUT', to, { headers: { 'x-amz-copy-source': source } });
+  const res = await call('PUT', to, { headers: { 'x-amz-copy-source': source, 'cf-copy-destination-if-none-match': '*' }, expected: [412] });
   if (res.status === 404) throw new SafeError('storage copy source missing');
+  if (res.status === 412) throw new SafeError('storage copy target exists');
 }
 
 // The first bytes of a file (enough to read its type and size in pixels), or null if it does not exist.

@@ -3,7 +3,7 @@
 import { newCode } from './gallery.mjs';
 import { SafeError } from './http.mjs';
 import { settings, sharpEnough, size } from './shop.mjs';
-import { list, readJson, readTagged, remove, writeIf, writeJson } from './store.mjs';
+import { list, readJson, readTagged, remove, writeIf } from './store.mjs';
 
 export const CATALOG = '_private/shop/catalog.json';
 const HISTORY = '_private/shop/history/';
@@ -63,14 +63,23 @@ export async function loadCatalog() {
   return found ? { catalog: checkCatalog(found.value), etag: found.etag } : { catalog: structuredClone(EMPTY), etag: null };
 }
 
-// Saves only if nobody saved since `current` was read; false means "changed in another tab".
+// Saves only if nobody saved since `current` was read; null means "changed in another tab".
 // The history entry keeps the whole catalog before and after, so any change can be seen and undone.
+// It is written first: if it cannot be stored, the catalog is not changed (an error, nothing live).
+// If the catalog then is not changed, the entry is taken back; should that fail too, an entry whose
+// `after` is not what the catalog held at that version records an attempt that never went live.
 export async function saveCatalog(current, next, action) {
   const after = checkCatalog({ ...next, version: current.catalog.version + 1 });
-  if (!(await writeIf(CATALOG, after, current.etag))) return null;
   const at = new Date().toISOString();
-  await writeJson(`${HISTORY}${String(after.version).padStart(8, '0')}-${at.replace(/[:.]/g, '-')}.json`, { at, ...action, before: current.catalog, after });
-  return after;
+  const record = `${HISTORY}${String(after.version).padStart(8, '0')}-${at.replace(/[:.]/g, '-')}-${newId()}.json`;
+  if (!(await writeIf(record, { at, ...action, before: current.catalog, after }, null))) throw new SafeError('shop history not written');
+  let saved = false;
+  try {
+    saved = await writeIf(CATALOG, after, current.etag);
+  } finally {
+    if (!saved) await remove(record).catch(() => {});
+  }
+  return saved ? after : null;
 }
 
 // Only what the shop page needs: never the file, its storage key, or where it came from.
