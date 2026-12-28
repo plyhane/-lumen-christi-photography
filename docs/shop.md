@@ -32,7 +32,10 @@ The website refuses a live key anywhere except the live site, as a second safety
 2. Endpoint URL: `https://lumenchristiphotography.com/api/shop/stripe-webhook`. Use your **main** address exactly (with `www.` if that is your main one). Stripe does not follow Netlify's forwarding from other addresses, so any other address would lose the payment messages.
 3. Press **Select events** and tick `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Press **Add endpoint**.
 4. Under **Signing secret**, press **Reveal** and copy it. It starts with `whsec_`.
-5. In Netlify, add a variable as in step 2.3: key `STRIPE_WEBHOOK_SECRET`, **Contains secret values** ticked, the value you just copied.
+5. In Netlify, add a variable as in step 2.3: key `STRIPE_WEBHOOK_SECRET`, **Contains secret values** ticked, **Different value for each deploy context**, and this value for **Production**.
+6. **For practice payments on a preview:** turn **Test mode** on and do steps 1 to 4 again, with the preview address your developer gives you, ending in `/api/shop/stripe-webhook`. Paste that `whsec_` value into the same Netlify variable for **Deploy Previews** and **Branch deploys**. When testing is over, you can delete the test endpoint in Stripe.
+
+Netlify uses new or changed variables from the next publish on, so your developer republishes the preview after you add them.
 
 ### 4. Receipts for buyers
 In Stripe: **Settings**, then **Customer emails**, then turn on **Successful payments**.
@@ -41,7 +44,9 @@ In Stripe: **Settings**, then **Customer emails**, then turn on **Successful pay
 1. Make an account at https://www.printful.com and add a payment card (Printful charges it when you confirm an order).
 2. **Stores**, then **Add store**, then choose **Manual order platform / API**, and give it a name.
 3. Go to https://developers.printful.com, sign in, open **Your tokens**, then **Create token**. Choose that store, allow **Orders**, and copy the token.
-4. In Netlify, add a variable as in step 2.3: key `PRINTFUL_API_TOKEN`, **Contains secret values** ticked, the token.
+4. In Netlify, add a variable as in step 2.3: key `PRINTFUL_API_TOKEN`, **Contains secret values** ticked, the token. One value for all deploy contexts is fine.
+
+Printful has no practice mode. A practice order from a preview arrives in Printful as a **draft**: delete it there, and never press **Confirm** on it.
 5. Tell Bob which print papers and sizes you want. Your developer links each size to its Printful product.
 
 ### 6. Your full-size photos for sale
