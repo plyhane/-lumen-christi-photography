@@ -49,7 +49,7 @@ fieldset fieldset{background:#fff}.grid{display:grid;grid-template-columns:repea
   </form>
   <h2>Your galleries</h2>
   <ul id="list"></ul>
-  <h2 id="shop-heading">Shop</h2>
+  <h2 id="shop-heading" tabindex="-1">Shop</h2>
   <p>Choose which photos are for sale, as a download, as prints, or both. The shop shows only a small preview; the full photo goes only to someone who paid.</p>
   <p id="shop-state"></p><button type="button" id="shop-toggle" hidden></button>
   <form id="shop-new">
@@ -277,6 +277,7 @@ $('upload').addEventListener('submit', (e) => { e.preventDefault(); run(async ()
 // What is for sale, and every price, is checked again by the server; these lists only help to choose.
 let shop = null; // { catalog, sizes, previews }
 let editing = null; // { mode: 'new' | 'gallery' | 'edit', id, file, preview, width, height }
+let opener = null; // the button that opened the editor
 const money = (c) => '$' + (c / 100).toFixed(2);
 // "25", "25.5" or "25.50" -> 2550 cents; anything else -> NaN.
 const cents = (text) => /^\d{1,5}(\.\d{1,2})?$/.test(text.trim()) ? Math.round(parseFloat(text) * 100) : NaN;
@@ -343,6 +344,7 @@ function readSizes(prefix) {
 
 function openEditor(state, item) {
   editing = state;
+  if (document.activeElement && document.activeElement !== document.body) opener = document.activeElement;
   $('shop-edit-legend').textContent = state.mode === 'edit' ? 'Change "' + item.title + '"' : 'New photo for the shop';
   $('shop-edit-img').src = state.src; $('shop-edit-img').alt = '';
   $('shop-title').value = item?.title ?? ''; $('shop-alt').value = item?.alt ?? '';
@@ -355,6 +357,12 @@ function openEditor(state, item) {
   $('shop-edit').hidden = false; $('shop-title').focus();
 }
 function closeEditor() { editing = null; $('shop-edit').hidden = true; $('shop-edit').reset(); }
+// Keyboard users go back to the button that opened the editor; if that button is gone
+// (the list was redrawn), to the Shop heading, so the next Tab stays in the Shop part.
+function returnFocus() {
+  const t = opener; opener = null;
+  (t && t.isConnected && !t.closest('[hidden]') ? t : $('shop-heading')).focus();
+}
 
 // A small copy for the shop page: at most 1600 pixels, saved again as a JPEG, which leaves out the
 // camera's details (time, place, settings). The server checks that none are left.
@@ -447,9 +455,10 @@ $('shop-edit').addEventListener('submit', (e) => { e.preventDefault(); run(async
   const saved = $('shop-title').value;
   closeEditor(); $('shop-new').reset(); $('shop-photos').replaceChildren();
   await loadShop();
+  returnFocus();
   say('Saved: "' + saved + '".' + (shop.catalog.open ? '' : ' The shop is still closed.'));
 }); });
-$('shop-cancel').addEventListener('click', closeEditor);
+$('shop-cancel').addEventListener('click', () => { closeEditor(); returnFocus(); });
 
 $('shop-settings').addEventListener('submit', (e) => { e.preventDefault(); run(async () => {
   const printShipping = cents($('shop-shipping').value);
