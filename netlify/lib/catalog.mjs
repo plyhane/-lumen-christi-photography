@@ -60,7 +60,7 @@ export function checkCatalog(c, data = settings()) {
 
 export async function loadCatalog() {
   const found = await readTagged(CATALOG);
-  return found ? { catalog: checkCatalog(found.value), etag: found.etag } : { catalog: structuredClone(EMPTY), etag: null };
+  return found ? { catalog: checkCatalog(found.value), etag: found.etag, weak: found.weak } : { catalog: structuredClone(EMPTY), etag: null, weak: false };
 }
 
 // Saves only if nobody saved since `current` was read; null means "changed in another tab".

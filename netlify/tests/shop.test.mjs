@@ -26,7 +26,7 @@ const PREVIEW = { deploy: { context: 'deploy-preview' } };
 const LIVE = { deploy: { context: 'production' } };
 
 const bucket = new Map();
-let tag = 0, sessions = new Map(), stripeCalls = [], printful = [], printfulFails = 0, failPut = null;
+let tag = 0, sessions = new Map(), stripeCalls = [], printful = [], printfulFails = 0, failPut = null, alwaysWeak = false;
 // Two photos for sale: A as a download and two print sizes, B as a download only.
 const A = 'aaaaaaaaaaaa', B = 'bbbbbbbbbbbb';
 const ITEMS = [
@@ -35,7 +35,7 @@ const ITEMS = [
 ];
 const seed = (extra = {}) => writeJson(CATALOG, { ...structuredClone(EMPTY), open: true, galleryPrints: { '8x10': 3000 }, items: structuredClone(ITEMS), ...extra });
 beforeEach(async () => {
-  bucket.clear(); sessions = new Map(); stripeCalls = []; printful = []; printfulFails = 0; failPut = null;
+  bucket.clear(); sessions = new Map(); stripeCalls = []; printful = []; printfulFails = 0; failPut = null; alwaysWeak = false;
   Object.assign(shop, structuredClone(sample));
   shop.printSizes[0].printfulVariant = 4463;
   shop.printSizes[1].printfulVariant = 4464;
@@ -85,7 +85,11 @@ globalThis.fetch = async (url, { method = 'GET', body, headers = {} } = {}) => {
   else if (headers.range) {
     const end = Number(headers.range.match(/-(\d+)$/)[1]);
     return new Response(typeof found.body === 'string' ? found.body.slice(0, end + 1) : found.body.subarray(0, end + 1), { status: 206 });
-  } else return new Response(found.body, { headers: { etag: found.etag } });
+  } else {
+    // Like Cloudflare: a reply it compresses carries a weak tag, which R2's If-Match never matches.
+    const weak = alwaysWeak || headers['accept-encoding'] !== 'identity';
+    return new Response(found.body, { headers: { etag: weak ? `W/${found.etag}` : found.etag } });
+  }
   return new Response('');
 };
 
@@ -540,4 +544,35 @@ test('Stripe helpers: nested form fields and signature parsing', () => {
   assert.equal(form({ a: [{ b: 1 }], c: { d: 'x y' }, e: undefined }).toString(), 'a%5B0%5D%5Bb%5D=1&c%5Bd%5D=x+y');
   assert.equal(verifyEvent('{}', 'nonsense'), null);
   assert.equal(verifyEvent('{}', 't=1,v1=zz'), null);
+});
+
+test('opening the shop saves on real storage: replies uncompressed, only strong tags, every refusal logged', async () => {
+  const auth = await ownerAuth();
+  const logged = [];
+  const warn = console.warn;
+  console.warn = (line) => logged.push(line);
+  try {
+    // The fake storage gives a weak tag to any reply that may be compressed, as Cloudflare does: this passes only uncompressed.
+    assert.equal((await act('POST', 'shop-open', { open: false, version: await current() }, auth)).status, 200);
+    assert.equal(stored().open, false);
+    assert.deepEqual(logged, []);
+
+    // A page with an older copy: refused by the version check, and the log says so.
+    const old = await act('POST', 'shop-open', { open: true, version: (await current()) - 1 }, auth);
+    assert.equal(old.status, 409);
+    assert.match(logged.pop(), /^shop save refused \(409\): version check/);
+
+    // Storage still hands back a weak tag: it is never sent, nothing changes, and the log names it.
+    alwaysWeak = true;
+    const before = bucket.get(CATALOG).etag;
+    const res = await act('POST', 'shop-open', { open: true, version: await current() }, auth);
+    assert.equal(res.status, 409);
+    assert.equal((await res.json()).error, 'This changed in another tab or window. Reload the page and try again.');
+    assert.equal(bucket.get(CATALOG).etag, before);
+    assert.equal(stored().open, false);
+    assert.deepEqual(logged, ['storage save refused: the stored tag was weak', 'shop save refused (409): storage check (stored tag weak)']);
+    assert.ok(logged.every((line) => !/[a-z2-9]{12}|_private|bucket|"/.test(line)), 'no keys, ids or tags in the log');
+  } finally {
+    console.warn = warn;
+  }
 });

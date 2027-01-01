@@ -36,7 +36,8 @@ globalThis.fetch = async (url, { method, body, headers = {} } = {}) => {
       .map(([k, v]) => `<Contents><Key>${k}</Key><Size>${v.body.length}</Size></Contents>`).join('');
     return new Response(`<r>${xml}</r>`);
   } else if (!found) return new Response('', { status: 404 });
-  else return new Response(found.body, { headers: { etag: found.etag } });
+  // Like Cloudflare: a reply it compresses carries a weak tag, which R2's If-Match never matches.
+  else return new Response(found.body, { headers: { etag: headers['accept-encoding'] === 'identity' ? found.etag : `W/${found.etag}` } });
   return new Response('');
 };
 

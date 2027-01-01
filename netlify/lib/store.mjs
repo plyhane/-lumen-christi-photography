@@ -28,12 +28,17 @@ function sign(method, key, { query, headers, expires } = {}) {
   });
 }
 
+// Storage replies are never compressed. A compressed reply can carry a weak tag (W/"..."), and R2's
+// "write only if unchanged" check (If-Match) never matches a weak tag: every save would look like a conflict.
+// https://developers.cloudflare.com/r2/api/s3/conditional-operations/
+const UNCOMPRESSED = { 'accept-encoding': 'identity' };
+
 // Errors never carry a signed URL, so they are safe to log.
 async function call(method, key, { body, headers, query, expected = [] } = {}) {
   const url = sign(method, key, { query, headers, expires: 60 });
   let res;
   try {
-    res = await fetch(url, { method, body, headers });
+    res = await fetch(url, { method, body, headers: { ...UNCOMPRESSED, ...headers } });
   } catch {
     throw new SafeError(`storage ${method} unreachable`);
   }
@@ -71,13 +76,24 @@ export async function readJson(key) {
 export const writeJson = (key, value) =>
   call('PUT', key, { body: JSON.stringify(value), headers: { 'content-type': 'application/json' } });
 
+// A strong tag is one quoted value, like "bce6bf66aeb76c7040fdd5f4eccb78e6".
+export const isStrongTag = (etag) => typeof etag === 'string' && /^"[^"]*"$/.test(etag);
+
+// The value and its tag. weak: the tag cannot be used to save (see UNCOMPRESSED above).
 export async function readTagged(key) {
   const res = await call('GET', key);
-  return res.status === 404 ? null : { value: await res.json(), etag: res.headers.get('etag') };
+  if (res.status === 404) return null;
+  const etag = res.headers.get('etag');
+  return { value: await res.json(), etag, weak: !isStrongTag(etag) };
 }
 
 // Writes only if nobody else has written since we read (etag null: only if it does not exist yet).
+// Only a strong tag is ever sent: anything else could never match, so it is refused here and logged.
 export async function writeIf(key, value, etag) {
+  if (etag != null && !isStrongTag(etag)) {
+    console.warn(`storage save refused: the stored tag was ${/^W\//i.test(etag) ? 'weak' : 'not usable'}`);
+    return false;
+  }
   const headers = { 'content-type': 'application/json', ...(etag ? { 'if-match': etag } : { 'if-none-match': '*' }) };
   const res = await call('PUT', key, { body: JSON.stringify(value), headers, expected: [409, 412, 429] });
   return res.ok;

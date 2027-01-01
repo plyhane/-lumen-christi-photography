@@ -74,14 +74,19 @@ function priceChanges(data, before, after) {
 const confirmed = (changes, input) => !changes.length || JSON.stringify(input.confirmPrices ?? null) === JSON.stringify(changes);
 const asked = (changes) => json({ error: 'Please confirm the price change.', changes }, 409);
 
+// Every "changed in another tab" answer leaves one log line saying which check refused. No data, no keys.
 async function current(input) {
   const loaded = await loadCatalog();
-  return input.version === loaded.catalog.version ? loaded : null;
+  if (input.version === loaded.catalog.version) return loaded;
+  console.warn('shop save refused (409): version check (the page had an older copy of the shop list)');
+  return null;
 }
 
 async function save(loaded, next, action) {
   const saved = await saveCatalog(loaded, { ...next, retired: await tidy({ ...next }) }, action);
-  return saved ? json({ ok: true, version: saved.version }) : fail(409, STALE);
+  if (saved) return json({ ok: true, version: saved.version });
+  console.warn(`shop save refused (409): storage check (stored tag ${loaded.etag == null ? 'none' : loaded.weak ? 'weak' : 'strong'})`);
+  return fail(409, STALE);
 }
 
 // The photo itself, read from its first bytes: its type must match its name, and the preview must carry no camera data.
