@@ -86,7 +86,7 @@ function card(item){
     const id='size-'+item.id, wrap=make('div');
     const select=make('select',{id});
     for(const s of item.prints)select.append(make('option',{value:s.id,textContent:s.label+' · '+money(s.price)}));
-    const label=make('label',{textContent:'Print size',htmlFor:id});
+    const label=make('label',{textContent:'Print size and paper',htmlFor:id});
     const print=make('button',{type:'button',className:'button quiet',textContent:'Order print'});
     print.setAttribute('aria-label','Order print: '+item.title);
     print.addEventListener('click',()=>buy(print,error,{item:item.id,kind:'print',size:select.value}));

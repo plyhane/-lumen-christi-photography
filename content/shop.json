@@ -1,10 +1,15 @@
 {
-  "note": "Set up by your developer. What is for sale, and every price, is chosen on the upload page (gallery-admin.html), not here. A print size can be sold once it has its Printful product number.",
+  "note": "Set up by your developer. What is for sale, and every price, is chosen on the upload page (gallery-admin.html), not here. A print size can be sold once it has its Printful product number. Matte = Printful 'Enhanced Matte Paper Poster (in)', product 1. Luster = 'Premium Luster Photo Paper Poster (in)', product 171. The ids 8x10, 11x14 and 16x20 stay as they were (Matte), so prices already saved under them keep working.",
   "downloadDays": 7,
   "downloadTimes": 5,
   "printSizes": [
-    { "id": "8x10", "label": "8 × 10 in print", "inches": [8, 10], "printfulVariant": 4463 },
-    { "id": "11x14", "label": "11 × 14 in print", "inches": [11, 14], "printfulVariant": null },
-    { "id": "16x20", "label": "16 × 20 in print", "inches": [16, 20], "printfulVariant": null }
+    { "id": "5x7", "label": "5 × 7 in, Matte", "inches": [5, 7], "printfulVariant": 16364 },
+    { "id": "5x7-luster", "label": "5 × 7 in, Luster", "inches": [5, 7], "printfulVariant": 19523 },
+    { "id": "8x10", "label": "8 × 10 in, Matte", "inches": [8, 10], "printfulVariant": 4463 },
+    { "id": "8x10-luster", "label": "8 × 10 in, Luster", "inches": [8, 10], "printfulVariant": 6871 },
+    { "id": "11x14", "label": "11 × 14 in, Matte", "inches": [11, 14], "printfulVariant": 14125 },
+    { "id": "11x14-luster", "label": "11 × 14 in, Luster", "inches": [11, 14], "printfulVariant": 14028 },
+    { "id": "16x20", "label": "16 × 20 in, Matte", "inches": [16, 20], "printfulVariant": 3877 },
+    { "id": "16x20-luster", "label": "16 × 20 in, Luster", "inches": [16, 20], "printfulVariant": 6878 }
   ]
 }

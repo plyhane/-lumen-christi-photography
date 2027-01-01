@@ -33,12 +33,11 @@ const ITEMS = [
   { id: A, ext: 'jpg', title: 'Evening light', alt: 'Sunset through trees', width: 4000, height: 3000, download: 2500, prints: { '8x10': 3500, '11x14': 5500 }, added: '2026-12-28T00:00:00.000Z' },
   { id: B, ext: 'jpg', title: 'Little wonders', alt: '', width: 1000, height: 800, download: 2000, prints: {}, added: '2026-12-28T00:00:00.000Z' },
 ];
+const sizeById = (id) => shop.printSizes.find((s) => s.id === id);
 const seed = (extra = {}) => writeJson(CATALOG, { ...structuredClone(EMPTY), open: true, galleryPrints: { '8x10': 3000 }, items: structuredClone(ITEMS), ...extra });
 beforeEach(async () => {
   bucket.clear(); sessions = new Map(); stripeCalls = []; printful = []; printfulFails = 0; failPut = null; alwaysWeak = false;
   Object.assign(shop, structuredClone(sample));
-  shop.printSizes[0].printfulVariant = 4463;
-  shop.printSizes[1].printfulVariant = 4464;
   process.env.STRIPE_SECRET_KEY = 'sk_test_' + 'a'.repeat(24);
   await seed();
 });
@@ -131,11 +130,40 @@ test('the settings and the stored catalog are checked before anything is sold', 
   ]) assert.throws(() => checkCatalog(broken), /not valid/);
 });
 
+test('print sizes: 5x7, 8x10, 11x14 and 16x20, each on Matte and Luster, each with its own Printful product', () => {
+  // Checked against Printful's public catalog (GET api.printful.com/products/1 and /171) on 1 Jan 2027.
+  const printful = {
+    '5x7': 16364, '5x7-luster': 19523, '8x10': 4463, '8x10-luster': 6871,
+    '11x14': 14125, '11x14-luster': 14028, '16x20': 3877, '16x20-luster': 6878,
+  };
+  assert.deepEqual(Object.fromEntries(sample.printSizes.map((s) => [s.id, s.printfulVariant])), printful);
+  for (const s of sample.printSizes) {
+    const paper = s.id.endsWith('-luster') ? 'Luster' : 'Matte';
+    assert.equal(s.label, `${s.inches[0]} × ${s.inches[1]} in, ${paper}`);
+    assert.equal(s.id.replace('-luster', ''), `${s.inches[0]}x${s.inches[1]}`);
+  }
+});
+
+test('prices saved before the papers were added still work, and Luster sends its own Printful product', async () => {
+  // A catalog saved with the old ids (8x10, 11x14, 16x20) is read as Matte, with no price lost.
+  await seed({ galleryPrints: { '8x10': 3000, '11x14': 4500, '16x20': 6500 },
+    items: [{ ...ITEMS[0], prints: { '8x10': 3500, '11x14': 5500, '16x20': 8000, '5x7-luster': 1800 } }, ITEMS[1]] });
+  const shown = publicCatalog(stored());
+  assert.deepEqual(shown.galleryPrints.map((p) => [p.label, p.price]), [['8 × 10 in, Matte', 3000], ['11 × 14 in, Matte', 4500], ['16 × 20 in, Matte', 6500]]);
+  assert.deepEqual(shown.items[0].prints.map((p) => [p.id, p.price]), [['8x10', 3500], ['11x14', 5500], ['16x20', 8000], ['5x7-luster', 1800]]);
+  assert.equal((await buy({ item: A, kind: 'print', size: '5x7-luster' })).status, 200);
+  const sent = stripeCalls[0].body;
+  assert.equal(sent.get('metadata[variant]'), '19523');
+  assert.equal(sent.get('line_items[0][price_data][unit_amount]'), '1800');
+  assert.match(sent.get('line_items[0][price_data][product_data][name]'), /5 × 7 in, Luster/);
+  assert.equal((await buy({ item: A, kind: 'print', size: '8x10-luster' })).status, 400, 'Luster not offered for this photo');
+});
+
 test('the public list shows prices and sizes, never files or where a photo came from', async () => {
   const out = await (await shopCatalog(new Request(`${SITE}/api/shop/catalog`), {})).json();
   assert.deepEqual(Object.keys(out).sort(), ['galleryPrints', 'items', 'open', 'printShipping']);
   assert.deepEqual(Object.keys(out.items[0]).sort(), ['alt', 'download', 'id', 'prints', 'title']);
-  assert.deepEqual(out.items[0].prints, [{ id: '8x10', label: '8 × 10 in print', price: 3500 }, { id: '11x14', label: '11 × 14 in print', price: 5500 }]);
+  assert.deepEqual(out.items[0].prints, [{ id: '8x10', label: '8 × 10 in, Matte', price: 3500 }, { id: '11x14', label: '11 × 14 in, Matte', price: 5500 }]);
   assert.doesNotMatch(JSON.stringify(out), /shop\/|galleries|jpg|width/);
 });
 
@@ -171,7 +199,7 @@ test('prints: only sizes offered for that photo and linked to Printful, US shipp
   assert.equal((await buy({ item: A, kind: 'print', size: '16x20' })).status, 400, 'not offered for this photo');
   assert.equal((await buy({ item: B, kind: 'print', size: '8x10' })).status, 400, 'download only');
   assert.equal((await buy({ item: 'cccccccccccc', kind: 'download' })).status, 404);
-  shop.printSizes[1].printfulVariant = null;
+  sizeById('11x14').printfulVariant = null;
   assert.equal((await buy({ item: A, kind: 'print', size: '11x14' })).status, 400, 'not linked to Printful');
   assert.equal((await buy({ item: A, kind: 'print', size: '8x10' })).status, 200);
   const sent = stripeCalls[0].body;
@@ -447,7 +475,7 @@ test('a price change is shown old and new, and saved only once confirmed', async
   const asked = await act('POST', 'shop-update', change, auth);
   assert.equal(asked.status, 409);
   const { changes } = await asked.json();
-  assert.deepEqual(changes, [{ what: 'Download', old: '$25.00', new: '$30.00' }, { what: '11 × 14 in print', old: '$55.00', new: 'not offered' }]);
+  assert.deepEqual(changes, [{ what: 'Download', old: '$25.00', new: '$30.00' }, { what: '11 × 14 in, Matte', old: '$55.00', new: 'not offered' }]);
   assert.equal(stored().items[0].download, 2500, 'nothing saved yet');
   assert.equal((await act('POST', 'shop-update', { ...change, confirmPrices: [changes[0]] }, auth)).status, 409, 'a partial confirm is not enough');
   assert.equal((await act('POST', 'shop-update', { ...change, confirmPrices: changes }, auth)).status, 200);
@@ -532,7 +560,7 @@ test('client gallery print prices and shipping are set by the owner, with the sa
   const asked = await act('POST', 'shop-settings', data, auth);
   assert.equal(asked.status, 409);
   const { changes } = await asked.json();
-  assert.deepEqual(changes.map((c) => c.what), ['8 × 10 in print', '11 × 14 in print', 'Shipping']);
+  assert.deepEqual(changes.map((c) => c.what), ['8 × 10 in, Matte', '11 × 14 in, Matte', 'Shipping']);
   assert.equal((await act('POST', 'shop-settings', { ...data, confirmPrices: changes }, auth)).status, 200);
   const shown = publicCatalog(stored());
   assert.deepEqual(shown.galleryPrints.map((p) => p.price), [3200, 5000]);

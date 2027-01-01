@@ -22,7 +22,7 @@ export default handle('POST', async (req, context) => {
   const key = typeof photo === 'string' && safeName(photo) === photo ? `${prefix(code)}photos/${photo}` : null;
   if (!key || !(await list(key)).some((o) => o.key === key)) return fail(404, 'That photo is no longer in this gallery.');
   return json({ url: await startCheckout(req, context, {
-    name: `${size.label} of ${photo}`,
+    name: `Print of ${photo}: ${size.label}`,
     amount: price,
     shipping: catalog.printShipping,
     back: `/galleries.html?g=${code}`,
