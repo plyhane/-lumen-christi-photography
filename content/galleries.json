@@ -56,6 +56,11 @@
       "title": "Night glow",
       "image": "images/architecture-seven-brew.jpg",
       "alt": "Coffee shop illuminated by vivid purple and blue lights at night"
+    },
+    {
+      "title": "Fire Escapes",
+      "image": "/images/uploads/img_4576.jpeg",
+      "alt": "Alleyway with contrasting shadows and buildings"
     }
   ],
   "details": [
@@ -68,6 +73,16 @@
       "title": "Warmth",
       "image": "images/details-firelight.jpg",
       "alt": "Flames and glowing embers in a fireplace"
+    },
+    {
+      "title": "Viewing the Future",
+      "image": "/images/uploads/000023860011.jpg",
+      "alt": "Statue of a boy viewing the world"
+    },
+    {
+      "title": "Tulsa Time",
+      "image": "/images/uploads/img_4578.jpeg",
+      "alt": "Clock with buildings and shadows"
     }
   ]
 }
