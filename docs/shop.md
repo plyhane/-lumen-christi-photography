@@ -96,4 +96,4 @@ A buyer who has lost their download page can send you their Stripe receipt; your
 - Stripe is called without a package, with `Stripe-Version: 2024-06-20`. The webhook reads the session back from Stripe instead of trusting the event body.
 - Storage: `_private/shop-downloads/<id>` counts downloads; `_private/orders/<id>` makes sure each print goes to Printful once. `<id>` is a SHA-256 of the Stripe checkout id, and neither holds names or addresses (Stripe keeps those).
 - Printful file links are signed R2 links that last 7 days, the longest R2 allows.
-- When the shop opens, remove the `noindex` line in `shop.html` and add `/shop` to the sitemap.
+- The shop page is open to search engines and listed in the sitemap (`PAGES` in `scripts/build-site.mjs`).
