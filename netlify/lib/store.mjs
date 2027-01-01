@@ -2,6 +2,9 @@
 //   galleries/<code>/meta.json, photos/<name>, thumbs/<name>.jpg, zip/<name>.zip
 //   _private/sessions/..., _private/throttle/...  (sign-ins and wrong-guess counters)
 //   _private/reviews/<code>/<1 to 5>  (client reviews, kept when the gallery is deleted)
+//   shop/<id>.<ext>  (full-size photos for sale: only ever handed out for a paid order)
+//   shop-previews/<id>.jpg  (small public preview, made in the owner's browser without camera data)
+//   _private/shop/catalog.json, history/..., pending/<id>.json  (what is for sale, every change to it)
 import { presign } from './sigv4.mjs';
 import { env, SafeError } from './http.mjs';
 
@@ -25,12 +28,17 @@ function sign(method, key, { query, headers, expires } = {}) {
   });
 }
 
+// Storage replies are never compressed. A compressed reply can carry a weak tag (W/"..."), and R2's
+// "write only if unchanged" check (If-Match) never matches a weak tag: every save would look like a conflict.
+// https://developers.cloudflare.com/r2/api/s3/conditional-operations/
+const UNCOMPRESSED = { 'accept-encoding': 'identity' };
+
 // Errors never carry a signed URL, so they are safe to log.
 async function call(method, key, { body, headers, query, expected = [] } = {}) {
   const url = sign(method, key, { query, headers, expires: 60 });
   let res;
   try {
-    res = await fetch(url, { method, body, headers });
+    res = await fetch(url, { method, body, headers: { ...UNCOMPRESSED, ...headers } });
   } catch {
     throw new SafeError(`storage ${method} unreachable`);
   }
@@ -39,8 +47,9 @@ async function call(method, key, { body, headers, query, expected = [] } = {}) {
 }
 
 // One exact key, one method, one type and one size. R2 refuses anything else.
-export const uploadUrl = (key, type, size) =>
-  sign('PUT', key, { headers: { 'content-type': type, 'content-length': size }, expires: 900 });
+// once: R2 refuses the upload if the key already exists, so a link can never replace a file.
+export const uploadUrl = (key, type, size, { once = false } = {}) =>
+  sign('PUT', key, { headers: { 'content-type': type, 'content-length': size, ...(once && { 'if-none-match': '*' }) }, expires: 900 });
 
 export const LINK_SECONDS = 600;
 
@@ -67,19 +76,46 @@ export async function readJson(key) {
 export const writeJson = (key, value) =>
   call('PUT', key, { body: JSON.stringify(value), headers: { 'content-type': 'application/json' } });
 
+// A strong tag is one quoted value, like "bce6bf66aeb76c7040fdd5f4eccb78e6".
+export const isStrongTag = (etag) => typeof etag === 'string' && /^"[^"]*"$/.test(etag);
+
+// The value and its tag. weak: the tag cannot be used to save (see UNCOMPRESSED above).
 export async function readTagged(key) {
   const res = await call('GET', key);
-  return res.status === 404 ? null : { value: await res.json(), etag: res.headers.get('etag') };
+  if (res.status === 404) return null;
+  const etag = res.headers.get('etag');
+  return { value: await res.json(), etag, weak: !isStrongTag(etag) };
 }
 
 // Writes only if nobody else has written since we read (etag null: only if it does not exist yet).
+// Only a strong tag is ever sent: anything else could never match, so it is refused here and logged.
 export async function writeIf(key, value, etag) {
+  if (etag != null && !isStrongTag(etag)) {
+    console.warn(`storage save refused: the stored tag was ${/^W\//i.test(etag) ? 'weak' : 'not usable'}`);
+    return false;
+  }
   const headers = { 'content-type': 'application/json', ...(etag ? { 'if-match': etag } : { 'if-none-match': '*' }) };
   const res = await call('PUT', key, { body: JSON.stringify(value), headers, expected: [409, 412, 429] });
   return res.ok;
 }
 
 export const remove = (key) => call('DELETE', key);
+
+// Copies inside the bucket, so a gallery photo is not uploaded twice. R2 refuses the copy (412)
+// if the target already exists, so a copy can never replace a file paid orders point to.
+// https://developers.cloudflare.com/r2/api/s3/api/ and https://developers.cloudflare.com/r2/api/s3/extensions/
+export async function copy(from, to) {
+  const source = `/${env('R2_BUCKET')}/${from.split('/').map(encodeURIComponent).join('/')}`;
+  const res = await call('PUT', to, { headers: { 'x-amz-copy-source': source, 'cf-copy-destination-if-none-match': '*' }, expected: [412] });
+  if (res.status === 404) throw new SafeError('storage copy source missing');
+  if (res.status === 412) throw new SafeError('storage copy target exists');
+}
+
+// The first bytes of a file (enough to read its type and size in pixels), or null if it does not exist.
+export async function readStart(key, bytes = 512 * 1024) {
+  const res = await call('GET', key, { headers: { range: `bytes=0-${bytes - 1}` }, expected: [416] });
+  return res.status === 404 || res.status === 416 ? null : new Uint8Array(await res.arrayBuffer());
+}
 
 const unescapeXml = (s) =>
   s.replace(/&(amp|lt|gt|quot|apos|#(\d+)|#x([0-9a-f]+));/gi, (_, name, dec, hex) =>

@@ -53,13 +53,13 @@ Leave Netlify's "sensitive variable policy" on its default (it stops strangers' 
 After changing a setting, the site has to be published again before it takes effect. Never put these in Slack, email or this repository.
 
 ## Storage rules in Cloudflare (set up once)
-Keep the bucket's public access off. Its "CORS policy" should allow only uploads from your own website: its main address and the old `netlify.app` address. If you made `www.lumenchristiphotography.com` the main address, list that instead of `https://lumenchristiphotography.com`.
+Keep the bucket's public access off. Its "CORS policy" should allow only your own website (uploads, and reading a photo to make a shop preview): its main address and the old `netlify.app` address. If you made `www.lumenchristiphotography.com` the main address, list that instead of `https://lumenchristiphotography.com`.
 ```json
 [
   {
     "AllowedOrigins": ["https://lumenchristiphotography.com", "https://lumenchristiphotography.netlify.app"],
-    "AllowedMethods": ["PUT"],
-    "AllowedHeaders": ["content-type"],
+    "AllowedMethods": ["PUT", "GET"],
+    "AllowedHeaders": ["content-type", "if-none-match"],
     "MaxAgeSeconds": 3600
   }
 ]
