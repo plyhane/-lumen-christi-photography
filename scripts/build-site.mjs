@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const DEFAULT_ORIGIN = 'https://lumenchristiphotography.netlify.app';
-export const PAGES = ['/', '/bookings'];
+export const PAGES = ['/', '/bookings', '/shop'];
 
 export function siteOrigin(env = process.env) {
   const raw = (env.SITE_URL || env.URL || DEFAULT_ORIGIN).trim();

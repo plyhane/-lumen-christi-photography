@@ -43,6 +43,7 @@ test('the homepage carries every portfolio photo with its description, and the s
   const map = read(dir, 'sitemap.xml');
   assert.equal((map.match(/<image:loc>/g) || []).length, photos.length);
   assert.match(map, /<loc>https:\/\/lumenchristiphotography\.netlify\.app\/bookings<\/loc>/);
+  assert.match(map, /<loc>https:\/\/lumenchristiphotography\.netlify\.app\/shop<\/loc>/);
 });
 
 test('photo text is escaped, and building twice gives the same page', () => {
